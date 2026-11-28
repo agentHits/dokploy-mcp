@@ -17,6 +17,7 @@ mock.module("./utils/apiClient.js", () => ({
 const mocked = <T>(value: T): T => value;
 
 const { default: apiClient } = await import("./utils/apiClient.js");
+const { attachApiFailureMeta } = await import("./utils/apiErrors.js");
 const { generatedTools } = await import("./generated/tools.js");
 const { createServer } = await import("./server.js");
 const { envApplyTool } = await import("./envTools.js");
@@ -66,7 +67,10 @@ function responseText(result: { content: Array<{ type: string; text?: string }> 
 
 describe("MCP server tools/list", () => {
   const originalDokployUrl = process.env.DOKPLOY_URL;
+  const originalDokployFallbackUrl = process.env.DOKPLOY_FALLBACK_URL;
   const originalDokployApiKey = process.env.DOKPLOY_API_KEY;
+  const originalDokployCustomHeaders = process.env.DOKPLOY_CUSTOM_HEADERS;
+  const originalDokployTimeout = process.env.DOKPLOY_TIMEOUT;
   const originalDokployRedactEnv = process.env.DOKPLOY_REDACT_ENV;
   const originalDokployRedactFields = process.env.DOKPLOY_REDACT_FIELDS;
 
@@ -75,6 +79,9 @@ describe("MCP server tools/list", () => {
     process.env.DOKPLOY_URL = "https://dokploy.example";
     process.env.DOKPLOY_API_KEY = "test-api-key";
     process.env.DOKPLOY_REDACT_ENV = "false";
+    delete process.env.DOKPLOY_FALLBACK_URL;
+    delete process.env.DOKPLOY_CUSTOM_HEADERS;
+    delete process.env.DOKPLOY_TIMEOUT;
     delete process.env.DOKPLOY_REDACT_FIELDS;
     delete process.env.DOKPLOY_ENABLED_TAGS;
     delete process.env.DOKPLOY_DISABLED_TAGS;
@@ -88,10 +95,28 @@ describe("MCP server tools/list", () => {
       process.env.DOKPLOY_URL = originalDokployUrl;
     }
 
+    if (originalDokployFallbackUrl === undefined) {
+      delete process.env.DOKPLOY_FALLBACK_URL;
+    } else {
+      process.env.DOKPLOY_FALLBACK_URL = originalDokployFallbackUrl;
+    }
+
     if (originalDokployApiKey === undefined) {
       delete process.env.DOKPLOY_API_KEY;
     } else {
       process.env.DOKPLOY_API_KEY = originalDokployApiKey;
+    }
+
+    if (originalDokployCustomHeaders === undefined) {
+      delete process.env.DOKPLOY_CUSTOM_HEADERS;
+    } else {
+      process.env.DOKPLOY_CUSTOM_HEADERS = originalDokployCustomHeaders;
+    }
+
+    if (originalDokployTimeout === undefined) {
+      delete process.env.DOKPLOY_TIMEOUT;
+    } else {
+      process.env.DOKPLOY_TIMEOUT = originalDokployTimeout;
     }
 
     if (originalDokployRedactEnv === undefined) {
@@ -2458,6 +2483,89 @@ describe("MCP server tools/list", () => {
     );
     expect(resultText(nonDeployOutcome.result)).not.toContain("Deploys are frozen");
     expect(resultText(nonDeployOutcome.result)).not.toContain(SECRET);
+  });
+
+  it("returns fixed static diagnostics for transport, TLS, edge-blocked, and fallback-unverified failures without leaking secrets", async () => {
+    const edgeBlocked404 = {
+      isAxiosError: true,
+      message: `WAF blocked ${SECRET}`,
+      response: {
+        status: 404,
+        headers: { "content-type": "text/html" },
+        data: `<html>WAF ${SECRET}</html>`,
+      },
+    };
+    attachApiFailureMeta(edgeBlocked404, { category: "edge-blocked", endpoint: "primary" });
+
+    const fallbackUnverified = new Error(`fallback failed ${SECRET}`);
+    attachApiFailureMeta(fallbackUnverified, {
+      category: "fallback-unverified",
+      endpoint: "fallback",
+    });
+
+    const cases: Array<[unknown, string]> = [
+      [
+        { isAxiosError: true, code: "ECONNREFUSED", message: `refused ${SECRET}`, request: {} },
+        "network unreachable or connection refused",
+      ],
+      [
+        { isAxiosError: true, code: "ETIMEDOUT", message: `timed out ${SECRET}`, request: {} },
+        "request timed out",
+      ],
+      [
+        { isAxiosError: true, code: "ECONNRESET", message: `reset ${SECRET}`, request: {} },
+        "connection reset before response",
+      ],
+      [
+        { isAxiosError: true, code: "CERT_HAS_EXPIRED", message: `tls ${SECRET}`, request: {} },
+        "TLS handshake failed",
+      ],
+      [edgeBlocked404, "blocked by an intermediate proxy or WAF before reaching Dokploy"],
+      [
+        fallbackUnverified,
+        "configured fallback endpoint did not match Dokploy (credentials were not sent to fallback)",
+      ],
+    ];
+
+    for (const [err, expected] of cases) {
+      mock.clearAllMocks();
+      mocked(apiClient.get).mockRejectedValueOnce(err);
+      const { result, logs } = await callToolCapturingLogs("application-one", {
+        applicationId: "app_1",
+      });
+      const text = resultText(result);
+
+      expect(result.isError).toBe(true);
+      expect(text).toContain(expected);
+      expect(text).not.toContain(SECRET);
+      expect(logs).not.toContain(SECRET);
+    }
+  });
+
+  it("does not retry compose_deploy_exact on fallback-unverified or edge-blocked errors", async () => {
+    const unverified = new Error(`mismatch ${SECRET}`);
+    attachApiFailureMeta(unverified, { category: "fallback-unverified", endpoint: "fallback" });
+
+    const edgeBlocked = {
+      isAxiosError: true,
+      response: { status: 302, headers: { location: "/login" }, data: `secret ${SECRET}` },
+    };
+    attachApiFailureMeta(edgeBlocked, { category: "edge-blocked", endpoint: "primary" });
+
+    for (const err of [unverified, edgeBlocked]) {
+      mock.clearAllMocks();
+      mocked(apiClient.post).mockRejectedValueOnce(err);
+      const { result, logs } = await callToolCapturingLogs("compose_deploy_exact", {
+        composeId: "compose_1",
+        expectedRevision: "a".repeat(40),
+        idempotencyKey: "stable-key",
+      });
+
+      expect(result.isError).toBe(true);
+      expect(apiClient.post).toHaveBeenCalledTimes(1);
+      expect(resultText(result)).not.toContain(SECRET);
+      expect(logs).not.toContain(SECRET);
+    }
   });
 });
 

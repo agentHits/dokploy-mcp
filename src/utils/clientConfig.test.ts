@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
-import { ConfigManager, getClientConfig, parseCustomHeaders } from "./clientConfig.js";
+import {
+  ConfigManager,
+  getClientConfig,
+  isLoopbackUrl,
+  normalizeDokployBaseUrl,
+  parseCustomHeaders,
+  parsePositiveInt,
+} from "./clientConfig.js";
 import { redactSensitive } from "./redactSensitive.js";
 
 describe("parseCustomHeaders", () => {
@@ -21,8 +28,20 @@ describe("parseCustomHeaders", () => {
     });
   });
 
-  it("rejects malformed JSON", () => {
-    expect(() => parseCustomHeaders("not-json")).toThrow(/must be valid JSON/);
+  it("rejects malformed JSON without attaching cause or leaking raw input", () => {
+    const secretRaw = '{"Authorization":"Bearer top-secret-token"';
+    let caught: unknown;
+    try {
+      parseCustomHeaders(secretRaw);
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(Error);
+    const err = caught as Error & { cause?: unknown };
+    expect(err.message).toMatch(/must be valid JSON/);
+    expect(err.message).not.toContain("top-secret-token");
+    expect(err.cause).toBeUndefined();
   });
 
   it("rejects an empty string when configured", () => {
@@ -60,10 +79,147 @@ describe("parseCustomHeaders", () => {
   });
 });
 
+describe("normalizeDokployBaseUrl", () => {
+  it("normalizes trailing slashes, /api suffixes, subpaths, host case, and default ports", () => {
+    expect(normalizeDokployBaseUrl("https://panel.example.com", "DOKPLOY_URL")).toBe(
+      "https://panel.example.com/api",
+    );
+    expect(normalizeDokployBaseUrl("  https://panel.example.com/  ", "DOKPLOY_URL")).toBe(
+      "https://panel.example.com/api",
+    );
+    expect(normalizeDokployBaseUrl("https://panel.example.com/api", "DOKPLOY_URL")).toBe(
+      "https://panel.example.com/api",
+    );
+    expect(normalizeDokployBaseUrl("https://panel.example.com/api/", "DOKPLOY_URL")).toBe(
+      "https://panel.example.com/api",
+    );
+    expect(normalizeDokployBaseUrl("https://panel.example.com/api///", "DOKPLOY_URL")).toBe(
+      "https://panel.example.com/api",
+    );
+    expect(normalizeDokployBaseUrl("https://panel.example.com/api-v2", "DOKPLOY_URL")).toBe(
+      "https://panel.example.com/api-v2/api",
+    );
+    expect(normalizeDokployBaseUrl("https://panel.example.com/subpath", "DOKPLOY_URL")).toBe(
+      "https://panel.example.com/subpath/api",
+    );
+    expect(normalizeDokployBaseUrl("https://panel.example.com/subpath/api/", "DOKPLOY_URL")).toBe(
+      "https://panel.example.com/subpath/api",
+    );
+    expect(normalizeDokployBaseUrl("https://panel.example.com/subpath/../api", "DOKPLOY_URL")).toBe(
+      "https://panel.example.com/api",
+    );
+    expect(normalizeDokployBaseUrl("HTTPS://PANEL.EXAMPLE.COM:443/api/", "DOKPLOY_URL")).toBe(
+      "https://panel.example.com/api",
+    );
+    expect(normalizeDokployBaseUrl("http://127.0.0.1:13000", "DOKPLOY_FALLBACK_URL")).toBe(
+      "http://127.0.0.1:13000/api",
+    );
+  });
+
+  it("rejects invalid schemes, credentials, query strings, hashes, and never leaks raw URL", () => {
+    const cases = [
+      "   ",
+      "not-a-url-secret-123",
+      "ftp://panel.example.com/secret-path",
+      "file:///etc/passwd",
+      "https://user:super-secret@panel.example.com",
+      "https://panel.example.com?token=super-secret",
+      "https://panel.example.com#super-secret",
+    ];
+
+    for (const raw of cases) {
+      let caught: unknown;
+      try {
+        normalizeDokployBaseUrl(raw, "DOKPLOY_URL");
+      } catch (error) {
+        caught = error;
+      }
+
+      expect(caught).toBeInstanceOf(Error);
+      const err = caught as Error & { cause?: unknown };
+      expect(err.message).toContain("DOKPLOY_URL");
+      expect(err.message).not.toContain("super-secret");
+      expect(err.message).not.toContain("secret-123");
+      expect(err.message).not.toContain("secret-path");
+      expect(err.cause).toBeUndefined();
+    }
+  });
+});
+
+describe("isLoopbackUrl", () => {
+  it("recognizes IPv4, IPv6, IPv4-mapped IPv6, and localhost variants", () => {
+    const loopbackUrls = [
+      "http://127.0.0.1:13000/api",
+      "http://127.0.1.1:3000/api",
+      "http://127.255.255.254:13000/api",
+      "http://[::1]:13000/api",
+      "http://[0:0:0:0:0:0:0:1]:13000/api",
+      "http://[::ffff:7f00:1]:13000/api",
+      "http://[::ffff:127.0.0.1]:13000/api",
+      "http://localhost:13000/api",
+      "http://sub.localhost:13000/api",
+      "http://localhost.:13000/api",
+      "http://LOCALHOST:13000/api",
+    ];
+
+    for (const url of loopbackUrls) {
+      expect(isLoopbackUrl(url)).toBe(true);
+    }
+  });
+
+  it("rejects non-loopback and malformed URLs", () => {
+    const nonLoopbackUrls = [
+      "https://panel.example.com/api",
+      "http://192.0.2.10:3000/api",
+      "http://128.0.0.1:3000/api",
+      "http://localhost.example.com/api",
+      "http://notlocalhost:3000/api",
+      "http://[::2]:3000/api",
+      "http://[::ffff:c000:201]:3000/api",
+      "not-a-url",
+    ];
+
+    for (const url of nonLoopbackUrls) {
+      expect(isLoopbackUrl(url)).toBe(false);
+    }
+  });
+});
+
+describe("parsePositiveInt", () => {
+  it("falls back on undefined or whitespace and accepts valid 32-bit positive integers", () => {
+    expect(parsePositiveInt(undefined, 30_000, "DOKPLOY_TIMEOUT")).toBe(30_000);
+    expect(parsePositiveInt("", 30_000, "DOKPLOY_TIMEOUT")).toBe(30_000);
+    expect(parsePositiveInt("   ", 30_000, "DOKPLOY_TIMEOUT")).toBe(30_000);
+    expect(parsePositiveInt("1", 30_000, "DOKPLOY_TIMEOUT")).toBe(1);
+    expect(parsePositiveInt(" 15000 ", 30_000, "DOKPLOY_TIMEOUT")).toBe(15_000);
+    expect(parsePositiveInt("2147483647", 30_000, "DOKPLOY_TIMEOUT")).toBe(2_147_483_647);
+  });
+
+  it("rejects non-numeric, zero, negative, and overflowing values without leaking input", () => {
+    for (const bad of ["30000ms", "0", "-10", "1.5", "2147483648", "99999999999999"]) {
+      let caught: unknown;
+      try {
+        parsePositiveInt(bad, 30_000, "DOKPLOY_TIMEOUT");
+      } catch (error) {
+        caught = error;
+      }
+
+      expect(caught).toBeInstanceOf(Error);
+      const err = caught as Error & { cause?: unknown };
+      expect(err.message).toContain("DOKPLOY_TIMEOUT");
+      expect(err.message).not.toContain(bad);
+      expect(err.cause).toBeUndefined();
+    }
+  });
+});
+
 describe("getClientConfig", () => {
   const ENV_KEYS = [
     "DOKPLOY_URL",
+    "DOKPLOY_FALLBACK_URL",
     "DOKPLOY_API_KEY",
+    "DOKPLOY_CUSTOM_HEADERS",
+    "DOKPLOY_TIMEOUT",
     "DOKPLOY_REDACT_ENV",
     "DOKPLOY_REDACT_FIELDS",
   ] as const;
@@ -75,6 +231,9 @@ describe("getClientConfig", () => {
     }
     process.env.DOKPLOY_URL = "https://dokploy.example";
     process.env.DOKPLOY_API_KEY = "test-key";
+    delete process.env.DOKPLOY_FALLBACK_URL;
+    delete process.env.DOKPLOY_CUSTOM_HEADERS;
+    delete process.env.DOKPLOY_TIMEOUT;
     delete process.env.DOKPLOY_REDACT_ENV;
     delete process.env.DOKPLOY_REDACT_FIELDS;
     ConfigManager.resetInstance();
@@ -102,12 +261,62 @@ describe("getClientConfig", () => {
     }
   }
 
-  it("adds no custom fields and logs nothing by default", () => {
+  it("adds no custom fields, normalizes dokployUrl, and logs nothing by default", () => {
     const { config, logs } = loadConfigCapturingLogs();
 
+    expect(config.dokployUrl).toBe("https://dokploy.example/api");
+    expect(config.fallbackUrl).toBeUndefined();
+    expect(config.timeout).toBe(30_000);
     expect(config.extraRedactFields).toEqual([]);
     expect(config).not.toHaveProperty("redactEnv");
     expect(logs).toEqual([]);
+  });
+
+  it("trims DOKPLOY_API_KEY and rejects whitespace-only values", () => {
+    process.env.DOKPLOY_API_KEY = "  trimmed-api-key \n";
+    expect(loadConfigCapturingLogs().config.authToken).toBe("trimmed-api-key");
+
+    ConfigManager.resetInstance();
+    process.env.DOKPLOY_API_KEY = "   \t ";
+    expect(() => getClientConfig()).toThrow(/DOKPLOY_API_KEY is not defined/);
+  });
+
+  it("handles DOKPLOY_FALLBACK_URL empty, loopback, duplicate, and plaintext non-loopback", () => {
+    process.env.DOKPLOY_FALLBACK_URL = "   ";
+    let result = loadConfigCapturingLogs();
+    expect(result.config.fallbackUrl).toBeUndefined();
+    expect(result.logs).toEqual([]);
+
+    ConfigManager.resetInstance();
+    process.env.DOKPLOY_FALLBACK_URL = "http://127.0.0.1:13000";
+    result = loadConfigCapturingLogs();
+    expect(result.config.fallbackUrl).toBe("http://127.0.0.1:13000/api");
+    expect(result.logs).toEqual([]);
+
+    ConfigManager.resetInstance();
+    process.env.DOKPLOY_FALLBACK_URL = "HTTPS://DOKPLOY.EXAMPLE:443/api///";
+    result = loadConfigCapturingLogs();
+    expect(result.config.fallbackUrl).toBeUndefined();
+    expect(result.logs).toHaveLength(1);
+    expect(JSON.parse(result.logs[0] ?? "{}").level).toBe("warn");
+    expect(result.logs[0]).not.toContain("dokploy.example");
+
+    ConfigManager.resetInstance();
+    process.env.DOKPLOY_FALLBACK_URL = "http://192.0.2.55:3000";
+    result = loadConfigCapturingLogs();
+    expect(result.config.fallbackUrl).toBe("http://192.0.2.55:3000/api");
+    expect(result.logs).toHaveLength(1);
+    expect(JSON.parse(result.logs[0] ?? "{}").level).toBe("warn");
+    expect(result.logs[0]).not.toContain("192.0.2.55");
+  });
+
+  it("validates DOKPLOY_TIMEOUT strictly", () => {
+    process.env.DOKPLOY_TIMEOUT = "5000";
+    expect(loadConfigCapturingLogs().config.timeout).toBe(5000);
+
+    ConfigManager.resetInstance();
+    process.env.DOKPLOY_TIMEOUT = "30000ms";
+    expect(() => getClientConfig()).toThrow(/DOKPLOY_TIMEOUT/);
   });
 
   it("treats DOKPLOY_REDACT_FIELDS as additions to the baseline", () => {

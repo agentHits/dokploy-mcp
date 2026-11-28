@@ -8,6 +8,7 @@ import { Hono } from "hono";
 import { bearerAuth } from "hono/bearer-auth";
 import { bodyLimit } from "hono/body-limit";
 import { createServer } from "./server.js";
+import { getClientConfig, isLoopbackUrl } from "./utils/clientConfig.js";
 import { createLogger } from "./utils/logger.js";
 
 const PORT = 3000;
@@ -233,6 +234,19 @@ export function createApp(authToken: string | undefined) {
 // build/index.js, the file in process.argv[1], so a self-start check here
 // would run next to that call and the second listen would crash on the port.
 export async function main() {
+  const config = getClientConfig();
+  if (config.fallbackUrl !== undefined && isLoopbackUrl(config.fallbackUrl)) {
+    const parsedFallback = new URL(config.fallbackUrl);
+    const effectivePort =
+      parsedFallback.port || (parsedFallback.protocol === "https:" ? "443" : "80");
+    if (effectivePort === String(PORT)) {
+      logger.warn(
+        "DOKPLOY_FALLBACK_URL points to the same local loopback port as this HTTP MCP server; use a dedicated tunnel port (for example, http://127.0.0.1:13000) to avoid self-addressing",
+        { port: PORT },
+      );
+    }
+  }
+
   const authToken = readAuthToken();
   if (!authToken) {
     logger.warn(

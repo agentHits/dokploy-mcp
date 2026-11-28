@@ -8,6 +8,13 @@ import {
 } from "./envTools.js";
 import type { ToolDefinition } from "./types.js";
 import apiClient from "./utils/apiClient.js";
+import {
+  classifyFailure,
+  getApiFailureMeta,
+  getHttpStatus,
+  getSafeFailureDetails,
+  isRetryableTransportError,
+} from "./utils/apiErrors.js";
 import { getClientConfig } from "./utils/clientConfig.js";
 import { createLogger } from "./utils/logger.js";
 import { redactSensitive } from "./utils/redactSensitive.js";
@@ -20,7 +27,6 @@ import {
 } from "./utils/scrubSecrets.js";
 
 const logger = createLogger("ToolHandler");
-const RETRYABLE_STATUS_CODES = new Set([408, 429, 502, 503, 504]);
 const FINAL_OPERATION_STATUSES = new Set(["running", "succeeded", "failed"]);
 const DEPLOY_FREEZE_GUARDED_TOOLS = new Set([
   "compose-deploy",
@@ -119,26 +125,6 @@ function containsForbiddenPlaceholder(tool: ToolDefinition, input: Record<string
       ? !hasOnlyRestorableTokens(value)
       : containsSecretPlaceholder(value),
   );
-}
-
-function getHttpStatus(error: unknown): number | undefined {
-  if (!isRecord(error) || !isRecord(error.response)) {
-    return undefined;
-  }
-  return typeof error.response.status === "number" ? error.response.status : undefined;
-}
-
-function isRetryableTransportError(error: unknown): boolean {
-  const status = getHttpStatus(error);
-  if (status !== undefined) {
-    return RETRYABLE_STATUS_CODES.has(status);
-  }
-  if (!isRecord(error) || isRecord(error.response)) {
-    return false;
-  }
-
-  const code = typeof error.code === "string" ? error.code : undefined;
-  return "request" in error || code === "ECONNABORTED" || code === "ETIMEDOUT";
 }
 
 async function postWithBoundedRetry(
@@ -396,11 +382,23 @@ export function createHandler(tool: ToolDefinition) {
       if (error instanceof EnvInputProblem) {
         return ResponseFormatter.error(`Invalid input for ${tool.name}`, error.message);
       }
+      const meta = getApiFailureMeta(error);
+      const classified = classifyFailure(error);
       const status = getHttpStatus(error);
+      const category = meta?.category ?? classified.category;
+      const safeCode = meta?.code ?? classified.safeCode;
       logger.error(`Tool execution failed: ${tool.name}`, {
         ...(status === undefined ? {} : { status }),
+        ...(category === "unknown" ? {} : { category }),
+        ...(safeCode === undefined ? {} : { code: safeCode }),
       });
 
+      if (category === "edge-blocked" || category === "fallback-unverified") {
+        return ResponseFormatter.error(
+          `Failed to execute ${tool.name}`,
+          getSafeFailureDetails(error) ?? "The Dokploy API request failed",
+        );
+      }
       if (status === 401) {
         return ResponseFormatter.error(
           `Authentication failed for ${tool.name}`,
@@ -437,7 +435,7 @@ export function createHandler(tool: ToolDefinition) {
       return ResponseFormatter.error(
         `Failed to execute ${tool.name}`,
         status === undefined
-          ? "The Dokploy API request failed"
+          ? (getSafeFailureDetails(error) ?? "The Dokploy API request failed")
           : `The Dokploy API request failed with status ${status}`,
       );
     }
