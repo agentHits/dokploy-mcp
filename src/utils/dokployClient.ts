@@ -132,24 +132,35 @@ async function probeGet(
   adapter?: AxiosAdapter,
 ): Promise<AxiosResponse<unknown>> {
   const safeExtraHeaders = sanitizeProbeHeaders(extraHeaders);
-  return axios.request({
-    method: "GET",
-    baseURL: urlBase,
-    url: path,
-    headers: {
-      Accept: "application/json",
-      ...safeExtraHeaders,
-    },
-    maxRedirects: 0,
-    allowAbsoluteUrls: false,
-    maxContentLength: MAX_PROBE_CONTENT_LENGTH,
-    timeout: probeTimeoutMs,
-    signal: AbortSignal.timeout(probeTimeoutMs),
-    validateStatus: () => true,
-    redact: [...BASE_REDACT_HEADERS, ...Object.keys(safeExtraHeaders)],
-    ...(isLoopbackUrl(urlBase) ? { proxy: false as const } : {}),
-    ...(adapter !== undefined ? { adapter } : {}),
-  });
+  const signal = AbortSignal.timeout(probeTimeoutMs);
+  try {
+    return await axios.request({
+      method: "GET",
+      baseURL: urlBase,
+      url: path,
+      headers: {
+        Accept: "application/json",
+        ...safeExtraHeaders,
+      },
+      maxRedirects: 0,
+      allowAbsoluteUrls: false,
+      maxContentLength: MAX_PROBE_CONTENT_LENGTH,
+      timeout: probeTimeoutMs,
+      signal,
+      validateStatus: () => true,
+      redact: [...BASE_REDACT_HEADERS, ...Object.keys(safeExtraHeaders)],
+      ...(isLoopbackUrl(urlBase) ? { proxy: false as const } : {}),
+      ...(adapter !== undefined ? { adapter } : {}),
+    });
+  } catch (error) {
+    if (signal.aborted) {
+      attachApiFailureMeta(error, {
+        category: "timeout",
+        code: "TimeoutError",
+      });
+    }
+    throw error;
+  }
 }
 
 export function createApiClient(config: Config, options?: ApiClientOptions): DokployApiClient {
@@ -458,12 +469,10 @@ export function createApiClient(config: Config, options?: ApiClientOptions): Dok
       try {
         const response = await invokeInstance<T>(primaryClient, method, url, data, requestConfig);
         if (isUnexpectedNonJson2xx(response)) {
-          const err = createSyntheticHttpError("Unexpected non-JSON 2xx response", response, {
+          throw createSyntheticHttpError("Unexpected non-JSON 2xx response", response, {
             category: "edge-blocked",
             endpoint: "primary",
           });
-          logFinalFailure("primary", method, url, err);
-          throw err;
         }
         logSuccess("primary", method, url, response.status, startTime);
         return response;
@@ -575,38 +584,9 @@ export function createApiClient(config: Config, options?: ApiClientOptions): Dok
     const executeOnFallback = async (): Promise<AxiosResponse<T>> => {
       attemptedRoles.add("fallback");
       const startTime = now();
+      let response: AxiosResponse<T>;
       try {
-        const response = await invokeInstance<T>(
-          activeFallbackClient,
-          method,
-          url,
-          data,
-          requestConfig,
-        );
-        if (isUnexpectedNonJson2xx(response)) {
-          fallbackUntil = 0;
-          stateEpoch += 1;
-          fallbackWasUnverified = true;
-          logger.warn("Fallback returned unexpected non-JSON response", {
-            endpoint: "fallback",
-            reason: "fallback-unverified",
-          });
-
-          if (method === "GET" && !attemptedRoles.has("primary")) {
-            logger.warn("Switching API route to primary", {
-              from: "fallback",
-              to: "primary",
-              reason: "fallback-unverified",
-            });
-            return executeOnPrimary();
-          }
-
-          const unverifiedErr = createFallbackUnverifiedError();
-          logFinalFailure("fallback", method, url, unverifiedErr);
-          throw unverifiedErr;
-        }
-        logSuccess("fallback", method, url, response.status, startTime);
-        return response;
+        response = await invokeInstance<T>(activeFallbackClient, method, url, data, requestConfig);
       } catch (error) {
         if (isRealDokployJsonError(error)) {
           logFinalFailure("fallback", method, url, error);
@@ -614,6 +594,44 @@ export function createApiClient(config: Config, options?: ApiClientOptions): Dok
         }
 
         const classified = classifyFailure(error);
+        const status = classified.status;
+
+        if (
+          status !== undefined &&
+          DISAMBIGUATE_STATUS_CODES.has(status) &&
+          classified.isNonJsonError &&
+          getApiFailureMeta(error)?.category !== "fallback-unverified"
+        ) {
+          const verifyOutcome = await verifyFallbackFingerprint();
+          if (verifyOutcome === "verified") {
+            logFinalFailure("fallback", method, url, error);
+            throw error;
+          }
+          if (verifyOutcome === "unverified") {
+            fallbackWasUnverified = true;
+          }
+          fallbackUntil = 0;
+          stateEpoch += 1;
+
+          if (method === "GET" && !attemptedRoles.has("primary")) {
+            logger.warn("Switching API route to primary", {
+              from: "fallback",
+              to: "primary",
+              reason: fallbackWasUnverified ? "fallback-unverified" : "network",
+            });
+            return executeOnPrimary();
+          }
+
+          if (fallbackWasUnverified) {
+            const unverifiedErr = createFallbackUnverifiedError();
+            logFinalFailure("fallback", method, url, unverifiedErr);
+            throw unverifiedErr;
+          }
+
+          logFinalFailure("fallback", method, url, error);
+          throw error;
+        }
+
         fallbackUntil = 0;
         stateEpoch += 1;
 
@@ -652,6 +670,32 @@ export function createApiClient(config: Config, options?: ApiClientOptions): Dok
         logFinalFailure("fallback", method, url, error);
         throw error;
       }
+
+      if (isUnexpectedNonJson2xx(response)) {
+        fallbackUntil = 0;
+        stateEpoch += 1;
+        fallbackWasUnverified = true;
+        logger.warn("Fallback returned unexpected non-JSON response", {
+          endpoint: "fallback",
+          reason: "fallback-unverified",
+        });
+
+        if (method === "GET" && !attemptedRoles.has("primary")) {
+          logger.warn("Switching API route to primary", {
+            from: "fallback",
+            to: "primary",
+            reason: "fallback-unverified",
+          });
+          return executeOnPrimary();
+        }
+
+        const unverifiedErr = createFallbackUnverifiedError();
+        logFinalFailure("fallback", method, url, unverifiedErr);
+        throw unverifiedErr;
+      }
+
+      logSuccess("fallback", method, url, response.status, startTime);
+      return response;
     };
 
     const currentNow = now();
@@ -662,6 +706,7 @@ export function createApiClient(config: Config, options?: ApiClientOptions): Dok
       if (outcome === "verified") {
         return executeOnFallback();
       }
+      attemptedRoles.add("fallback");
       if (outcome === "unverified") {
         fallbackWasUnverified = true;
       }
@@ -719,9 +764,10 @@ export function createApiClient(config: Config, options?: ApiClientOptions): Dok
       }
 
       const probeClassified = classifyFailure(probeResult.error);
+      const existingProbeMeta = getApiFailureMeta(probeResult.error);
       if (
-        getApiFailureMeta(probeResult.error) === undefined &&
-        probeClassified.category !== "unknown"
+        probeClassified.category !== "unknown" &&
+        (existingProbeMeta === undefined || existingProbeMeta.endpoint === undefined)
       ) {
         attachApiFailureMeta(probeResult.error, {
           category: probeClassified.category,

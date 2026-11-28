@@ -305,6 +305,18 @@ describe("apiErrors classification", () => {
 
     // Bare AxiosError without request/code/response must not retry (server.test.ts compatibility)
     expect(isRetryableTransportError({ isAxiosError: true })).toBe(false);
+
+    // AbortSignal.timeout CanceledError without cause honored via attached timeout meta
+    const abortedTimeout = { isAxiosError: true, code: "ERR_CANCELED", cause: undefined };
+    attachApiFailureMeta(abortedTimeout, { category: "timeout", code: "TimeoutError" });
+    const classifiedAbort = classifyFailure(abortedTimeout);
+    expect(classifiedAbort.category).toBe("timeout");
+    expect(classifiedAbort.isPreConnect).toBe(false);
+    expect(classifiedAbort.safeCode).toBe("TimeoutError");
+    expect(canFailoverError(abortedTimeout, "GET")).toBe(true);
+    expect(canFailoverError(abortedTimeout, "POST")).toBe(false);
+    expect(isRetryableTransportError(abortedTimeout)).toBe(true);
+    expect(getSafeFailureDetails(abortedTimeout)).toContain("request timed out");
   });
 
   it("returns fixed static diagnostics for every category without leaking secrets", () => {

@@ -311,6 +311,17 @@ export function classifyFailure(error: unknown): ClassifiedFailure {
     };
   }
 
+  if (meta?.category === "timeout") {
+    return {
+      category: "timeout",
+      isPreConnect: false,
+      isRedirect,
+      isNonJsonError,
+      safeCode: meta.code ?? codes[0],
+      status,
+    };
+  }
+
   if (status !== undefined) {
     if (isRedirect) {
       return {

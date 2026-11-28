@@ -945,4 +945,275 @@ describe("createApiClient (dokployClient)", () => {
     expect(allLogs).not.toContain(secretBody);
     expect(allLogs).not.toContain("should-not-log");
   });
+
+  it("preserves real non-JSON 404 on verified fallback for GET and POST while catching hijacked 404", async () => {
+    let fallbackHijacked = false;
+    let primaryDown = true;
+
+    const { calls, adapter } = createMockHarness((req) => {
+      if (req.baseURL === PRIMARY_BASE) {
+        if (primaryDown) {
+          throw makeTransportError("ECONNREFUSED");
+        }
+        return {
+          status: 200,
+          headers: { "content-type": "application/json" },
+          data: { via: "primary" },
+        };
+      }
+      if (!fallbackHijacked) {
+        const fbProbe = verifiedFallbackReply(req);
+        if (fbProbe) return fbProbe;
+      } else if (req.url === "/health" || req.url === "/project.all") {
+        return {
+          status: 404,
+          headers: { "content-type": "text/html" },
+          data: "<html>Foreign 404</html>",
+        };
+      }
+      if (req.url === "/env.layout" || req.url === "/missing.post") {
+        return {
+          status: 404,
+          headers: { "content-type": "text/html" },
+          data: "<html>Next.js 404</html>",
+        };
+      }
+      return {
+        status: 200,
+        headers: { "content-type": "application/json" },
+        data: { via: "fallback" },
+      };
+    });
+
+    const client = createApiClient(makeConfig(), { adapter });
+    // Enter sticky fallback
+    expect((await client.get<{ via: string }>("/project.all")).data.via).toBe("fallback");
+    expect(client.getActiveEndpoint()).toBe("fallback");
+
+    // GET /env.layout returns 404 text/html on verified fallback -> keeps sticky, does NOT hit primary
+    const primaryCountBeforeGet = calls.filter((c) => c.baseURL === PRIMARY_BASE).length;
+    consoleErrorSpy.mockClear();
+    let getErr: unknown;
+    try {
+      await client.get("/env.layout");
+    } catch (error) {
+      getErr = error;
+    }
+    expect((getErr as AxiosError).response?.status).toBe(404);
+    expect(getApiFailureMeta(getErr)).toBeUndefined();
+    expect(client.getActiveEndpoint()).toBe("fallback");
+    expect(calls.filter((c) => c.baseURL === PRIMARY_BASE)).toHaveLength(primaryCountBeforeGet);
+    expect(capturedLogs().filter((line) => line.includes("API request failed"))).toHaveLength(1);
+
+    // POST /missing.post returns 404 text/html on verified fallback -> keeps sticky, does NOT hit primary
+    const primaryCountBeforePost = calls.filter((c) => c.baseURL === PRIMARY_BASE).length;
+    consoleErrorSpy.mockClear();
+    let postErr: unknown;
+    try {
+      await client.post("/missing.post", { id: "1" });
+    } catch (error) {
+      postErr = error;
+    }
+    expect((postErr as AxiosError).response?.status).toBe(404);
+    expect(getApiFailureMeta(postErr)).toBeUndefined();
+    expect(client.getActiveEndpoint()).toBe("fallback");
+    expect(calls.filter((c) => c.baseURL === PRIMARY_BASE)).toHaveLength(primaryCountBeforePost);
+    expect(capturedLogs().filter((line) => line.includes("API request failed"))).toHaveLength(1);
+
+    // Hijacked fallback mid-request: GET passes initial probe, returns 404 HTML, re-probe now fails -> drops sticky & tries primary
+    let flipOnNextMissing = false;
+    const { adapter: hijackAdapter } = createMockHarness((req) => {
+      if (req.baseURL === PRIMARY_BASE) {
+        if (primaryDown) {
+          throw makeTransportError("ECONNREFUSED");
+        }
+        return {
+          status: 200,
+          headers: { "content-type": "application/json" },
+          data: { via: "primary" },
+        };
+      }
+      if (!fallbackHijacked) {
+        const fbProbe = verifiedFallbackReply(req);
+        if (fbProbe) return fbProbe;
+      } else if (req.url === "/health" || req.url === "/project.all") {
+        return {
+          status: 404,
+          headers: { "content-type": "text/html" },
+          data: "<html>Foreign</html>",
+        };
+      }
+      if (req.url === "/hijack-404") {
+        if (flipOnNextMissing) {
+          fallbackHijacked = true;
+        }
+        return {
+          status: 404,
+          headers: { "content-type": "text/html" },
+          data: "<html>Foreign 404</html>",
+        };
+      }
+      return {
+        status: 200,
+        headers: { "content-type": "application/json" },
+        data: { via: "fallback" },
+      };
+    });
+
+    const hijackClient = createApiClient(makeConfig(), { adapter: hijackAdapter });
+    expect((await hijackClient.get<{ via: string }>("/warm")).data.via).toBe("fallback");
+    flipOnNextMissing = true;
+    primaryDown = false;
+    expect((await hijackClient.get<{ via: string }>("/hijack-404")).data.via).toBe("primary");
+    expect(hijackClient.getActiveEndpoint()).toBe("primary");
+  });
+
+  it("does not re-probe fallback twice in one request when sticky verification fails and primary is down", async () => {
+    let fallbackForeign = false;
+    const { calls, adapter } = createMockHarness((req) => {
+      if (req.baseURL === PRIMARY_BASE) {
+        throw makeTransportError("ECONNREFUSED");
+      }
+      if (fallbackForeign) {
+        return {
+          status: 200,
+          headers: { "content-type": "application/json" },
+          data: { status: "ok" },
+        };
+      }
+      const fbProbe = verifiedFallbackReply(req);
+      if (fbProbe) return fbProbe;
+      return {
+        status: 200,
+        headers: { "content-type": "application/json" },
+        data: { via: "fallback" },
+      };
+    });
+
+    const client = createApiClient(makeConfig(), { adapter });
+    expect((await client.get<{ via: string }>("/warm")).data.via).toBe("fallback");
+    expect(client.getActiveEndpoint()).toBe("fallback");
+
+    // Fallback turns foreign while sticky is active, and primary is still down
+    fallbackForeign = true;
+    const callsBefore = calls.length;
+    consoleErrorSpy.mockClear();
+
+    let caught: unknown;
+    try {
+      await client.get("/during-sticky");
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(getApiFailureMeta(caught)?.category).toBe("fallback-unverified");
+    const newFallbackCalls = calls.slice(callsBefore).filter((c) => c.baseURL === FALLBACK_BASE);
+    expect(newFallbackCalls).toHaveLength(2); // Exactly 1 probe pair (/health + /project.all), never 4!
+    expect(
+      capturedLogs().filter((line) => line.includes("Fallback fingerprint verification failed")),
+    ).toHaveLength(1);
+    expect(capturedLogs().filter((line) => line.includes("API request failed"))).toHaveLength(1);
+  });
+
+  it("logs API request failed strictly once on unexpected non-JSON 2xx in no-fallback and fallback paths", async () => {
+    // 1. No-fallback fast path receiving 200 text/html
+    const { adapter: noFbAdapter } = createMockHarness(() => ({
+      status: 200,
+      headers: { "content-type": "text/html" },
+      data: "<html>Login</html>",
+    }));
+    const noFbClient = createApiClient(makeConfig({ fallbackUrl: undefined }), {
+      adapter: noFbAdapter,
+    });
+    consoleErrorSpy.mockClear();
+    let noFbErr: unknown;
+    try {
+      await noFbClient.get("/html-200");
+    } catch (error) {
+      noFbErr = error;
+    }
+    expect(getApiFailureMeta(noFbErr)?.category).toBe("edge-blocked");
+    expect(capturedLogs().filter((line) => line.includes("API request failed"))).toHaveLength(1);
+
+    // 2. Fallback receiving 200 text/html on POST
+    let returnHtmlOnFallback = false;
+    const { adapter: fbAdapter } = createMockHarness((req) => {
+      const fbProbe = verifiedFallbackReply(req);
+      if (fbProbe) return fbProbe;
+      if (req.baseURL === PRIMARY_BASE) {
+        throw makeTransportError("ECONNREFUSED");
+      }
+      if (returnHtmlOnFallback) {
+        return {
+          status: 200,
+          headers: { "content-type": "text/html" },
+          data: "<html>Hijack</html>",
+        };
+      }
+      return {
+        status: 200,
+        headers: { "content-type": "application/json" },
+        data: { ok: true },
+      };
+    });
+    const fbClient = createApiClient(makeConfig(), { adapter: fbAdapter });
+    await fbClient.get("/warm");
+
+    returnHtmlOnFallback = true;
+    consoleErrorSpy.mockClear();
+    let postHtmlErr: unknown;
+    try {
+      await fbClient.post("/mutate", { x: 1 });
+    } catch (error) {
+      postHtmlErr = error;
+    }
+    expect(getApiFailureMeta(postHtmlErr)?.category).toBe("fallback-unverified");
+    expect(capturedLogs().filter((line) => line.includes("API request failed"))).toHaveLength(1);
+  });
+
+  it("classifies probeGet AbortSignal.timeout cancellations as timeout instead of unknown", async () => {
+    let firstPost = true;
+    const { adapter } = createMockHarness(async (req, rawConfig) => {
+      if (req.baseURL === FALLBACK_BASE) {
+        throw makeTransportError("ECONNREFUSED");
+      }
+      if (firstPost) {
+        firstPost = false;
+        throw makeTransportError("ECONNRESET");
+      }
+      // Simulate Axios 1.21.1 CanceledError (no cause) when probeGet's AbortSignal.timeout fires
+      await new Promise<never>((_resolve, reject) => {
+        const signal = rawConfig.signal as AbortSignal | undefined;
+        const onAbort = () => {
+          reject(new AxiosError("canceled", AxiosError.ERR_CANCELED, rawConfig));
+        };
+        if (signal?.aborted) {
+          onAbort();
+          return;
+        }
+        signal?.addEventListener("abort", onAbort, { once: true });
+      });
+      return { status: 200, headers: { "content-type": "application/json" }, data: {} };
+    });
+
+    const client = createApiClient(makeConfig(), {
+      adapter,
+      probeTimeoutMs: 30,
+    });
+    // Mark primarySuspect=true via POST ECONNRESET
+    await client.post("/step1", {}).catch(() => {});
+
+    // Next request runs probePrimary -> hits AbortSignal.timeout -> fallback unreachable -> throws timeout
+    let caught: unknown;
+    try {
+      await client.get("/step2");
+    } catch (error) {
+      caught = error;
+    }
+    expect(getApiFailureMeta(caught)).toEqual({
+      category: "timeout",
+      endpoint: "primary",
+      code: "TimeoutError",
+    });
+  });
 });
