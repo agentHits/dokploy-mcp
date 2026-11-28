@@ -313,9 +313,10 @@ The configuration on Windows is slightly different compared to Linux or macOS. U
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `DOKPLOY_URL` | Yes | Your Dokploy server URL (e.g., `https://your-dokploy-server.com`) |
+| `DOKPLOY_URL` | Yes | Your primary Dokploy server URL (e.g., `https://panel.example.com`; `/api` is appended automatically if not already present) |
+| `DOKPLOY_FALLBACK_URL` | No | Optional fallback Dokploy URL (e.g., `http://127.0.0.1:13000` for a local SSH tunnel) used automatically when `DOKPLOY_URL` is unreachable or blocked by a proxy/WAF. `DOKPLOY_CUSTOM_HEADERS` are never sent to the fallback endpoint. Before sending credentials to fallback, the server verifies the Dokploy OpenAPI fingerprint (`GET /api/health` and `GET /api/project.all`). Use a dedicated local port (avoid `:3000` in HTTP mode). |
 | `DOKPLOY_API_KEY` | Yes | Your Dokploy API authentication token |
-| `DOKPLOY_CUSTOM_HEADERS` | No | JSON object of additional upstream request headers. Header names and values must be strings. Reserved headers cannot be set here: `x-api-key`, `content-type`, `accept`. |
+| `DOKPLOY_CUSTOM_HEADERS` | No | JSON object of additional upstream request headers sent only to `DOKPLOY_URL` (never to `DOKPLOY_FALLBACK_URL`). Header names and values must be strings. Reserved headers cannot be set here: `x-api-key`, `content-type`, `accept`. |
 | `DOKPLOY_TOOL_PRESET` | No | Predefined toolset to load: `all` (default), `minimal`, `core`, `deploy`, `databases`, or `git`. Useful for clients/providers that struggle with very large tool lists. |
 | `DOKPLOY_ENABLED_TAGS` | No | Comma-separated list of tags to filter which tools are loaded (e.g., `project,application,postgres`) |
 | `DOKPLOY_DISABLED_TAGS` | No | Comma-separated list of tags to exclude from the selected toolset. Applied after `DOKPLOY_TOOL_PRESET` or `DOKPLOY_ENABLED_TAGS`. |
@@ -512,6 +513,21 @@ npx -y @modelcontextprotocol/inspector npx @dokploy/mcp
 3. Verify your `DOKPLOY_URL` and `DOKPLOY_API_KEY` environment variables are correctly set.
 
 4. If too many tools are loading or your provider times out while processing tools, start with `DOKPLOY_TOOL_PRESET=minimal`, then use `DOKPLOY_ENABLED_TAGS` for exact category filtering if needed.
+
+### Fallback Tunnel Failover (`DOKPLOY_FALLBACK_URL`)
+
+If your primary `DOKPLOY_URL` can become temporarily unreachable or blocked by a WAF or reverse proxy during a long-lived MCP session, configure `DOKPLOY_FALLBACK_URL` to point at a local SSH tunnel (for example, `http://127.0.0.1:13000` forwarding to your Dokploy server's internal port):
+
+```bash
+DOKPLOY_URL=https://panel.example.com
+DOKPLOY_FALLBACK_URL=http://127.0.0.1:13000
+DOKPLOY_API_KEY=your-dokploy-api-token
+```
+
+- **Dedicated local port:** Prefer a dedicated local tunnel port such as `13000` instead of `:3000` to avoid colliding with HTTP mode (`dokploy-mcp --http` listens on `:3000`) or other local development servers.
+- **Header isolation:** `DOKPLOY_CUSTOM_HEADERS` (such as WAF or reverse-proxy bypass headers) are sent **only** to `DOKPLOY_URL`, never to `DOKPLOY_FALLBACK_URL`.
+- **Fingerprint verification:** Before sending `DOKPLOY_API_KEY` to `DOKPLOY_FALLBACK_URL`, the server sends unauthenticated `GET /api/health` (expecting `200` JSON with `{"ok": true}`) and `GET /api/project.all` (expecting `401` JSON with a string `message`) probes. If another local service occupies the port, credentials are not sent and the tool returns a static `fallback-unverified` error.
+- **Automatic recovery:** When `DOKPLOY_URL` recovers, traffic automatically returns to the primary endpoint without restarting the MCP client.
 
 ## Contributing
 

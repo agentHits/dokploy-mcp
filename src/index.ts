@@ -2,11 +2,14 @@
 
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { createServer } from "./server.js";
+import { getClientConfig } from "./utils/clientConfig.js";
 import { createLogger } from "./utils/logger.js";
 
 const logger = createLogger("MCP-Entry");
 
 async function main() {
+  getClientConfig();
+
   // Check if running in HTTP mode
   const args = process.argv.slice(2);
   const httpMode =

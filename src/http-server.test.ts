@@ -35,7 +35,13 @@ function streamOf(size: number): ReadableStream<Uint8Array> {
 // Importing http-server loads the API client, which reads DOKPLOY_URL and
 // DOKPLOY_API_KEY once at import time.
 describe("http-server app", () => {
-  const savedEnv = { url: process.env.DOKPLOY_URL, key: process.env.DOKPLOY_API_KEY };
+  const savedEnv = {
+    url: process.env.DOKPLOY_URL,
+    fallbackUrl: process.env.DOKPLOY_FALLBACK_URL,
+    key: process.env.DOKPLOY_API_KEY,
+    customHeaders: process.env.DOKPLOY_CUSTOM_HEADERS,
+    timeout: process.env.DOKPLOY_TIMEOUT,
+  };
   let createApp: typeof import("./http-server.js").createApp;
   let readAuthToken: typeof import("./http-server.js").readAuthToken;
   let MAX_BODY_BYTES: number;
@@ -43,6 +49,9 @@ describe("http-server app", () => {
   beforeAll(async () => {
     process.env.DOKPLOY_URL = "https://dokploy.example";
     process.env.DOKPLOY_API_KEY = "test-key";
+    delete process.env.DOKPLOY_FALLBACK_URL;
+    delete process.env.DOKPLOY_CUSTOM_HEADERS;
+    delete process.env.DOKPLOY_TIMEOUT;
     ConfigManager.resetInstance();
     ({ createApp, readAuthToken, MAX_BODY_BYTES } = await import("./http-server.js"));
   });
@@ -50,7 +59,10 @@ describe("http-server app", () => {
   afterAll(() => {
     for (const [key, value] of [
       ["DOKPLOY_URL", savedEnv.url],
+      ["DOKPLOY_FALLBACK_URL", savedEnv.fallbackUrl],
       ["DOKPLOY_API_KEY", savedEnv.key],
+      ["DOKPLOY_CUSTOM_HEADERS", savedEnv.customHeaders],
+      ["DOKPLOY_TIMEOUT", savedEnv.timeout],
     ] as const) {
       if (value === undefined) {
         delete process.env[key];
@@ -189,7 +201,13 @@ describe("http-server app", () => {
 });
 
 describe("http-server", () => {
-  const ENV_KEYS = ["DOKPLOY_URL", "DOKPLOY_API_KEY"] as const;
+  const ENV_KEYS = [
+    "DOKPLOY_URL",
+    "DOKPLOY_FALLBACK_URL",
+    "DOKPLOY_API_KEY",
+    "DOKPLOY_CUSTOM_HEADERS",
+    "DOKPLOY_TIMEOUT",
+  ] as const;
   const original = new Map<string, string | undefined>();
   const originalArgv1 = process.argv[1];
 
@@ -199,6 +217,9 @@ describe("http-server", () => {
     }
     process.env.DOKPLOY_URL = "https://dokploy.example";
     process.env.DOKPLOY_API_KEY = "test-key";
+    delete process.env.DOKPLOY_FALLBACK_URL;
+    delete process.env.DOKPLOY_CUSTOM_HEADERS;
+    delete process.env.DOKPLOY_TIMEOUT;
     ConfigManager.resetInstance();
   });
 
@@ -237,6 +258,40 @@ describe("http-server", () => {
       expect(listen).toHaveBeenCalledTimes(1);
       expect(listen.mock.calls[0]?.[0]).toBe(3000);
     } finally {
+      listen.mockRestore();
+    }
+  });
+
+  it("warns when DOKPLOY_FALLBACK_URL targets the HTTP server loopback port 3000", async () => {
+    const listen = spyOn(Server.prototype, "listen").mockImplementation(function (this: Server) {
+      return this;
+    });
+    const consoleError = spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      const { main } = await import("./http-server.js");
+
+      process.env.DOKPLOY_FALLBACK_URL = "http://127.0.0.1:3000";
+      ConfigManager.resetInstance();
+      await main();
+
+      const selfAddressWarnings = consoleError.mock.calls
+        .map((call) => String(call[0]))
+        .filter((line) => line.includes("self-addressing"));
+      expect(selfAddressWarnings).toHaveLength(1);
+      expect(selfAddressWarnings[0]).not.toContain("127.0.0.1:3000");
+
+      consoleError.mockClear();
+      process.env.DOKPLOY_FALLBACK_URL = "http://127.0.0.1:13000";
+      ConfigManager.resetInstance();
+      await main();
+
+      const dedicatedPortWarnings = consoleError.mock.calls
+        .map((call) => String(call[0]))
+        .filter((line) => line.includes("self-addressing"));
+      expect(dedicatedPortWarnings).toHaveLength(0);
+    } finally {
+      consoleError.mockRestore();
       listen.mockRestore();
     }
   });
