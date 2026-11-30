@@ -4,7 +4,10 @@ import {
   findFullEnvField,
   findLayoutProblem,
   isBlindEnvTool,
+  keepShownComments,
   parseEnvToolOutput,
+  readLayoutOutput,
+  withoutRefCommentTexts,
 } from "./envTools.js";
 import type { ToolDefinition } from "./types.js";
 import apiClient from "./utils/apiClient.js";
@@ -80,6 +83,13 @@ function redactedTextWriteBack(tool: ToolDefinition): FormattedResponse {
   return ResponseFormatter.error(
     `Invalid input for ${tool.name}`,
     "The input contains redacted text that cannot be written back. [REDACTED] and the bare __DOKPLOY_REDACTED_SECRET__ stand in for a secret this server never shows and can never be written back: leave the field out to keep the stored value. Tokens of the form __DOKPLOY_REDACTED_SECRET__XXXXXXXXXXXX__ may be sent back unchanged, each where it was, only in a compose file (compose-update, field composeFile) or a file mount (mounts-update, field content): the panel then keeps the hidden value. Never invent or alter a token. To change a secret in a compose file, replace the inline value with a variable reference and set that variable with env-apply.",
+  );
+}
+
+function redactedLayoutComment(tool: ToolDefinition): FormattedResponse {
+  return ResponseFormatter.error(
+    `Invalid input for ${tool.name}`,
+    "The layout contains redacted text that cannot be written back: a comment text with [REDACTED] or __DOKPLOY_REDACTED_SECRET__ that differs from the text env-keys shows for that ref. To keep such a comment, send it with its ref alone; a changed text must not contain those placeholders. Nothing was changed.",
   );
 }
 
@@ -283,12 +293,32 @@ async function executeDeploymentReconcile(
 }
 
 class EnvInputProblem extends Error {}
+class RedactedTextInLayout extends Error {}
+class StaleLayoutRevision extends Error {}
 
-async function checkLayoutAgainstPanel(input: Record<string, unknown>) {
+/**
+ * Reads the panel layout, names layout problems, and sends comments that come
+ * back as env-keys shows them by ref alone. A placeholder that is still in the
+ * layout after that is redacted text the model changed, so nothing is sent.
+ */
+async function prepareLayoutInput(input: Record<string, unknown>) {
   const { scope, id, field } = input;
   const response = await apiClient.get(ENV_LAYOUT_PATH, { params: { scope, id, field } });
-  const problem = findLayoutProblem(input, response.data);
+  const current = readLayoutOutput(input, response.data);
+  const problem = findLayoutProblem(input, current);
   if (problem !== null) throw new EnvInputProblem(problem);
+  if (current.revision !== input.expectedRevision) {
+    // The texts the model saw belong to an older revision and cannot be
+    // compared. Without a placeholder the panel answers 409; with one nothing
+    // may be sent, so the same conflict is answered here.
+    if (containsSecretPlaceholder(input.layout)) throw new StaleLayoutRevision();
+    return input;
+  }
+  // The env-keys redaction, applied to the layout read for this call.
+  const shown = redactSensitive(current, getClientConfig().extraRedactFields);
+  const prepared = keepShownComments(input, shown);
+  if (containsSecretPlaceholder(prepared.layout)) throw new RedactedTextInLayout();
+  return prepared;
 }
 
 async function executeTool(tool: ToolDefinition, input: Record<string, unknown>) {
@@ -307,10 +337,8 @@ async function executeTool(tool: ToolDefinition, input: Record<string, unknown>)
       return parseEnvToolOutput(tool, input, response.data);
     }
     case "env-apply": {
-      if (Array.isArray(input.layout)) {
-        await checkLayoutAgainstPanel(input);
-      }
-      const response = await apiClient.post(tool.path, input);
+      const body = Array.isArray(input.layout) ? await prepareLayoutInput(input) : input;
+      const response = await apiClient.post(tool.path, body);
       return parseEnvToolOutput(tool, input, response.data);
     }
     default: {
@@ -335,7 +363,12 @@ function conflictDetails(tool: ToolDefinition): string {
 
 export function createHandler(tool: ToolDefinition) {
   return async (rawInput: Record<string, unknown>) => {
-    if (containsForbiddenPlaceholder(tool, rawInput)) {
+    // Texts of layout comments that name a ref are checked once the panel
+    // layout is read (prepareLayoutInput): they may be the shown copy of a
+    // comment the model kept as it was.
+    const placeholderInput =
+      tool.execution?.kind === "env-apply" ? withoutRefCommentTexts(rawInput) : rawInput;
+    if (containsForbiddenPlaceholder(tool, placeholderInput)) {
       return redactedTextWriteBack(tool);
     }
 
@@ -381,6 +414,15 @@ export function createHandler(tool: ToolDefinition) {
     } catch (error) {
       if (error instanceof EnvInputProblem) {
         return ResponseFormatter.error(`Invalid input for ${tool.name}`, error.message);
+      }
+      if (error instanceof RedactedTextInLayout) {
+        return redactedLayoutComment(tool);
+      }
+      if (error instanceof StaleLayoutRevision) {
+        return ResponseFormatter.error(
+          `Conflict while executing ${tool.name}`,
+          conflictDetails(tool),
+        );
       }
       const meta = getApiFailureMeta(error);
       const classified = classifyFailure(error);

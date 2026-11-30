@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ToolDefinition } from "./types.js";
+import { SECRET_PLACEHOLDERS } from "./utils/scrubSecrets.js";
 
 /** Fields that carry a whole env text and therefore replace every variable at once. */
 export const FULL_ENV_FIELDS = [
@@ -192,6 +193,7 @@ type EnvKeysInput = z.infer<typeof envKeysSchema>;
 type EnvApplyInput = z.infer<typeof envApplySchema>;
 type LayoutItem = z.infer<typeof layoutItemSchema>;
 type LayoutInputItem = z.infer<typeof layoutInputItemSchema>;
+export type EnvKeysOutput = z.infer<typeof envKeysOutputSchema>;
 type EnvToolKind = "env-keys" | "env-apply";
 
 export const envKeysTool: ToolDefinition = {
@@ -215,7 +217,7 @@ export const envKeysTool: ToolDefinition = {
 export const envApplyTool: ToolDefinition = {
   name: "env-apply",
   description:
-    "Change env variables of a Dokploy service, project or environment without seeing any value. Values are write-only and are never returned; call env-keys to see which variables exist. Every variable not named in the call is kept as it is. Operations, each keyed by variable name, and a name may appear in only one of them: 'set' writes a value you already know (non-secret settings); 'generate' creates a new random secret on the server (use it for new passwords, tokens and keys); 'copy' reuses the value of a variable from another service, project or environment without revealing it (use it to share an existing secret); 'remove' deletes variables. 'layout' adds comments and arranges the variables into sections without touching any value: call env-keys with layout=true, edit its 'layout' list and send the whole list back with that call's revision as expectedRevision, alone, without set, remove, generate or copy. Move 'variable' items; add {type:'comment', text} lines, for example a section header '=== Database ===' above its variables and a note right above a variable; change a comment by keeping its ref with a new text; drop a shown comment by leaving it out; add {type:'blank'} between sections. Every variable and every hidden line has to stay in the list exactly once (hidden lines can be moved but not dropped), and an 'overridden' hidden line has to stay above its variable. To add a new variable into a section, create it with 'set', 'generate' or 'copy' first, then rearrange. When a real secret must come from the user (an external API key, a third-party password), do not ask the user to paste it into the chat: ask them to enter it in the Dokploy panel UI on the Environment tab of the service, then confirm with env-keys. 'dryRun' previews the result, and 'expectedRevision' (from env-keys) rejects the write if the variables changed meanwhile. Changes take effect only after a redeploy: application-redeploy or application-deploy, compose-redeploy or compose-deploy, or postgres-deploy, mysql-deploy, mariadb-deploy, mongo-deploy, redis-deploy, libsql-deploy; for scope 'project' or 'environment' redeploy the services that use the variable.",
+    "Change env variables of a Dokploy service, project or environment without seeing any value. Values are write-only and are never returned; call env-keys to see which variables exist. Every variable not named in the call is kept as it is. Operations, each keyed by variable name, and a name may appear in only one of them: 'set' writes a value you already know (non-secret settings); 'generate' creates a new random secret on the server (use it for new passwords, tokens and keys); 'copy' reuses the value of a variable from another service, project or environment without revealing it (use it to share an existing secret); 'remove' deletes variables. 'layout' adds comments and arranges the variables into sections without touching any value: call env-keys with layout=true, edit its 'layout' list and send the whole list back with that call's revision as expectedRevision, alone, without set, remove, generate or copy. Move 'variable' items; add {type:'comment', text} lines, for example a section header '=== Database ===' above its variables and a note right above a variable; change a comment by keeping its ref with a new text; drop a shown comment by leaving it out; to keep a comment shown with [REDACTED] or __DOKPLOY_REDACTED_SECRET__ in it, send it with its ref alone (sending it back unchanged also works while the shown text is at most 500 characters), and a new text for it must not contain those placeholders; add {type:'blank'} between sections. Every variable and every hidden line has to stay in the list exactly once (hidden lines can be moved but not dropped), and an 'overridden' hidden line has to stay above its variable. To add a new variable into a section, create it with 'set', 'generate' or 'copy' first, then rearrange. When a real secret must come from the user (an external API key, a third-party password), do not ask the user to paste it into the chat: ask them to enter it in the Dokploy panel UI on the Environment tab of the service, then confirm with env-keys. 'dryRun' previews the result, and 'expectedRevision' (from env-keys) rejects the write if the variables changed meanwhile. Changes take effect only after a redeploy: application-redeploy or application-deploy, compose-redeploy or compose-deploy, or postgres-deploy, mysql-deploy, mariadb-deploy, mongo-deploy, redis-deploy, libsql-deploy; for scope 'project' or 'environment' redeploy the services that use the variable.",
   tag: "env",
   method: "POST",
   path: "/env.apply",
@@ -390,6 +392,12 @@ function compareLayouts(current: LayoutItem[], layout: LayoutInputItem[]): strin
   return problems.length > 0 ? problems.join(" ") : null;
 }
 
+/** Reads the GET /env.layout answer for the target of an env-apply layout. */
+export function readLayoutOutput(input: Record<string, unknown>, data: unknown): EnvKeysOutput {
+  const target = { scope: input.scope, id: input.id, field: input.field, layout: true };
+  return envKeysOutputSchema.parse(parseEnvToolOutput(envKeysTool, target, data));
+}
+
 /**
  * Checks the layout of an env-apply input against the current layout from
  * GET /env.layout. The panel runs the same checks, but its error text is never
@@ -398,14 +406,69 @@ function compareLayouts(current: LayoutItem[], layout: LayoutInputItem[]): strin
  */
 export function findLayoutProblem(
   input: Record<string, unknown>,
-  currentData: unknown,
+  current: EnvKeysOutput,
 ): string | null {
-  const target = { scope: input.scope, id: input.id, field: input.field, layout: true };
-  const current = envKeysOutputSchema.parse(parseEnvToolOutput(envKeysTool, target, currentData));
   // On a stale revision the panel answers 409, which tells the model to read
   // the layout again; problems found against a newer text would only confuse.
   if (current.revision !== input.expectedRevision) return null;
   return compareLayouts(current.layout ?? [], input.layout as LayoutInputItem[]);
+}
+
+const hasSecretPlaceholder = (text: string) =>
+  SECRET_PLACEHOLDERS.some((placeholder) => text.includes(placeholder));
+
+function isRefComment(item: unknown): item is Record<string, unknown> {
+  return (
+    typeof item === "object" &&
+    item !== null &&
+    (item as Record<string, unknown>).type === "comment" &&
+    typeof (item as Record<string, unknown>).ref === "string"
+  );
+}
+
+/**
+ * The input without the text of layout comments that name a ref. The early
+ * placeholder check runs before the panel layout is read, so it leaves those
+ * texts to keepShownComments, which compares them with what env-keys showed.
+ */
+export function withoutRefCommentTexts(input: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(input.layout)) return input;
+  return {
+    ...input,
+    layout: input.layout.map((item) => {
+      if (!isRefComment(item)) return item;
+      const { text: _text, ...rest } = item;
+      return rest;
+    }),
+  };
+}
+
+/**
+ * env-keys shows comment texts after redaction, so a comment the model kept as
+ * it was can come back with [REDACTED] or __DOKPLOY_REDACTED_SECRET__ in place
+ * of a hidden word. That text cannot be written, but a comment sent with its
+ * ref alone keeps its stored line on the panel. `shownData` is the env-keys
+ * redaction applied to the layout read for this call; only a text equal to
+ * the shown one loses its text here, so an edited text keeps its placeholder
+ * and is rejected. If the panel masks a comment differently than at the
+ * env-keys call, the texts differ and the call is rejected too; sending the
+ * ref alone still keeps the comment.
+ */
+export function keepShownComments(
+  input: Record<string, unknown>,
+  shownData: unknown,
+): Record<string, unknown> {
+  const shownLayout = z.object({ layout: z.array(layoutItemSchema) }).safeParse(shownData);
+  const shown = new Map<string, string>();
+  for (const item of shownLayout.success ? shownLayout.data.layout : []) {
+    if (item.type === "comment") shown.set(item.ref, item.text);
+  }
+  const layout = (input.layout as LayoutInputItem[]).map((item): LayoutInputItem => {
+    if (item.type !== "comment" || item.ref === undefined || item.text === undefined) return item;
+    if (!hasSecretPlaceholder(item.text) || shown.get(item.ref) !== item.text) return item;
+    return { type: "comment", ref: item.ref };
+  });
+  return { ...input, layout };
 }
 
 /**
