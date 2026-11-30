@@ -86,6 +86,13 @@ function redactedTextWriteBack(tool: ToolDefinition): FormattedResponse {
   );
 }
 
+function redactedLayoutComment(tool: ToolDefinition): FormattedResponse {
+  return ResponseFormatter.error(
+    `Invalid input for ${tool.name}`,
+    "The layout contains redacted text that cannot be written back: a comment text with [REDACTED] or __DOKPLOY_REDACTED_SECRET__ that differs from the text env-keys shows for that ref. To keep such a comment, send it with its ref alone; a changed text must not contain those placeholders. Nothing was changed.",
+  );
+}
+
 function fullEnvWriteBlocked(tool: ToolDefinition): FormattedResponse {
   return ResponseFormatter.error(
     `${tool.name} cannot write env fields`,
@@ -409,7 +416,7 @@ export function createHandler(tool: ToolDefinition) {
         return ResponseFormatter.error(`Invalid input for ${tool.name}`, error.message);
       }
       if (error instanceof RedactedTextInLayout) {
-        return redactedTextWriteBack(tool);
+        return redactedLayoutComment(tool);
       }
       if (error instanceof StaleLayoutRevision) {
         return ResponseFormatter.error(

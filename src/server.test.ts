@@ -2266,6 +2266,8 @@ describe("MCP server tools/list", () => {
       ["c2", "API_TOKEN=[REDACTED] (rotated)"],
       ["c3", "Key __DOKPLOY_REDACTED_SECRET__ABCDEFGHJKMN__ moved"],
       ["c4", "App settings [REDACTED]"],
+      // The shown text of c1 is only valid for c1.
+      ["c2", "Login Basic __DOKPLOY_REDACTED_SECRET__ Swagger"],
     ]) {
       mock.clearAllMocks();
       mocked(apiClient.get).mockResolvedValueOnce(layoutResponse("env:rev-1", MASKED_LAYOUT));
@@ -2283,9 +2285,40 @@ describe("MCP server tools/list", () => {
 
       expect(result.isError).toBe(true);
       expect(resultText(result)).toContain("redacted text that cannot be written back");
+      expect(resultText(result)).toContain("send it with its ref alone");
       expect(resultText(result)).not.toContain(SECRET);
       expect(apiClient.get).toHaveBeenCalledTimes(1);
       expect(apiClient.post).not.toHaveBeenCalled();
+    }
+  });
+
+  it("keeps every placeholder text when the redaction breaks the shape of the shown layout", async () => {
+    const { ConfigManager } = await import("./utils/clientConfig.js");
+    // A redacted "type" field leaves layout items that no longer parse, so no
+    // shown text can be matched and the placeholder text is not sent.
+    process.env.DOKPLOY_REDACT_FIELDS = "type";
+    ConfigManager.resetInstance();
+    try {
+      mocked(apiClient.get).mockResolvedValueOnce(layoutResponse("env:rev-1", MASKED_LAYOUT));
+
+      const result = await callTool("env-apply", {
+        ...layoutTarget,
+        layout: [
+          { type: "comment", ref: "c1", text: "Login Basic __DOKPLOY_REDACTED_SECRET__ Swagger" },
+          { type: "comment", ref: "c2" },
+          { type: "comment", ref: "c3" },
+          { type: "comment", ref: "c4" },
+          { type: "variable", name: "SERVICE_TOKEN" },
+          { type: "variable", name: "SERVICE_URL" },
+        ],
+      });
+
+      expect(result.isError).toBe(true);
+      expect(resultText(result)).toContain("redacted text that cannot be written back");
+      expect(apiClient.post).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.DOKPLOY_REDACT_FIELDS;
+      ConfigManager.resetInstance();
     }
   });
 
