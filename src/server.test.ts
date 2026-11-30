@@ -2153,49 +2153,67 @@ describe("MCP server tools/list", () => {
   });
 
   // The panel hides a word that looks like a credential with its own
-  // placeholder, and this server turns a KEY=value comment into [REDACTED].
+  // placeholder or a panel token, and this server turns a KEY=value comment
+  // into [REDACTED].
   const MASKED_LAYOUT = [
     { type: "comment", ref: "c1", text: "Login Basic __DOKPLOY_REDACTED_SECRET__ Swagger" },
     { type: "comment", ref: "c2", text: `API_TOKEN=${SECRET}` },
+    { type: "comment", ref: "c3", text: "Key __DOKPLOY_REDACTED_SECRET__ABCDEFGHJKMN__ here" },
+    { type: "comment", ref: "c4", text: "App settings" },
     { type: "variable", name: "SERVICE_TOKEN" },
     { type: "variable", name: "SERVICE_URL" },
   ];
+  const layoutTarget = { scope: "application", id: "app_1", expectedRevision: "env:rev-1" };
+  const appliedLayout = (layout: unknown) => ({
+    data: {
+      scope: "application",
+      id: "app_1",
+      field: "env",
+      changed: true,
+      revision: "env:rev-2",
+      dryRun: false,
+      variables: [],
+      layout,
+    },
+  });
+  const hasPlaceholder = (text: unknown) =>
+    typeof text === "string" &&
+    (text.includes("[REDACTED]") || text.includes("__DOKPLOY_REDACTED_SECRET__"));
 
-  it("sends a comment that comes back as env-keys showed it with a hidden word by ref alone", async () => {
-    mocked(apiClient.get).mockResolvedValueOnce(layoutResponse("env:rev-1", MASKED_LAYOUT));
-    mocked(apiClient.post).mockResolvedValueOnce({
-      data: {
-        scope: "application",
-        id: "app_1",
-        field: "env",
-        changed: true,
-        revision: "env:rev-2",
-        dryRun: false,
-        variables: [],
-        layout: MASKED_LAYOUT,
-      },
-    });
-    const target = { scope: "application", id: "app_1", expectedRevision: "env:rev-1" };
+  async function shownLayout(): Promise<Array<Record<string, unknown>>> {
+    const result = await callTool("env-keys", { scope: "application", id: "app_1", layout: true });
+    return resultData(result).layout as Array<Record<string, unknown>>;
+  }
+
+  it("sends comments that come back as env-keys showed them with a hidden word by ref alone", async () => {
+    mocked(apiClient.get)
+      .mockResolvedValueOnce(layoutResponse("env:rev-1", MASKED_LAYOUT))
+      .mockResolvedValueOnce(layoutResponse("env:rev-1", MASKED_LAYOUT));
+    mocked(apiClient.post).mockResolvedValueOnce(appliedLayout(MASKED_LAYOUT));
+
+    const shown = await shownLayout();
+    const [c1, c2, c3, c4, token, url] = shown;
+    for (const comment of [c1, c2, c3]) {
+      expect(hasPlaceholder(comment.text)).toBe(true);
+    }
+    expect(JSON.stringify(shown)).not.toContain(SECRET);
 
     const { result, logs } = await callToolCapturingLogs("env-apply", {
-      ...target,
-      layout: [
-        { type: "variable", name: "SERVICE_URL" },
-        { type: "comment", ref: "c1", text: "Login Basic __DOKPLOY_REDACTED_SECRET__ Swagger" },
-        { type: "comment", ref: "c2", text: "API_TOKEN=[REDACTED]" },
-        { type: "variable", name: "SERVICE_TOKEN" },
-      ],
+      ...layoutTarget,
+      layout: [url, c4, c1, c2, c3, token],
     });
 
     expect(result.isError).toBeFalsy();
-    expect(apiClient.get).toHaveBeenCalledTimes(1);
+    expect(apiClient.get).toHaveBeenCalledTimes(2);
     expect(apiClient.post).toHaveBeenCalledTimes(1);
     expect(apiClient.post).toHaveBeenCalledWith("/env.apply", {
-      ...target,
+      ...layoutTarget,
       layout: [
         { type: "variable", name: "SERVICE_URL" },
+        { type: "comment", ref: "c4", text: "App settings" },
         { type: "comment", ref: "c1" },
         { type: "comment", ref: "c2" },
+        { type: "comment", ref: "c3" },
         { type: "variable", name: "SERVICE_TOKEN" },
       ],
     });
@@ -2204,21 +2222,60 @@ describe("MCP server tools/list", () => {
     expect(logs).not.toContain(SECRET);
   });
 
-  it("rejects an edited comment that still carries a hidden word, without sending it", async () => {
-    for (const text of [
-      "Login Basic __DOKPLOY_REDACTED_SECRET__ Swagger v2",
-      "API_TOKEN=[REDACTED] (rotated)",
+  it("compares shown comments under the same extra redact fields as env-keys", async () => {
+    const { ConfigManager } = await import("./utils/clientConfig.js");
+    process.env.DOKPLOY_REDACT_FIELDS = "text";
+    ConfigManager.resetInstance();
+    try {
+      mocked(apiClient.get)
+        .mockResolvedValueOnce(layoutResponse("env:rev-1", MASKED_LAYOUT))
+        .mockResolvedValueOnce(layoutResponse("env:rev-1", MASKED_LAYOUT));
+      mocked(apiClient.post).mockResolvedValueOnce(appliedLayout([]));
+
+      const shown = await shownLayout();
+      expect(shown.filter((item) => item.type === "comment").map((item) => item.text)).toEqual([
+        "[REDACTED]",
+        "[REDACTED]",
+        "[REDACTED]",
+        "[REDACTED]",
+      ]);
+
+      const result = await callTool("env-apply", { ...layoutTarget, layout: shown });
+
+      expect(result.isError).toBeFalsy();
+      expect(apiClient.post).toHaveBeenCalledWith("/env.apply", {
+        ...layoutTarget,
+        layout: [
+          { type: "comment", ref: "c1" },
+          { type: "comment", ref: "c2" },
+          { type: "comment", ref: "c3" },
+          { type: "comment", ref: "c4" },
+          { type: "variable", name: "SERVICE_TOKEN" },
+          { type: "variable", name: "SERVICE_URL" },
+        ],
+      });
+    } finally {
+      delete process.env.DOKPLOY_REDACT_FIELDS;
+      ConfigManager.resetInstance();
+    }
+  });
+
+  it("rejects a comment text that gained or kept a placeholder in an edit, without sending it", async () => {
+    for (const [ref, text] of [
+      ["c1", "Login Basic __DOKPLOY_REDACTED_SECRET__ Swagger v2"],
+      ["c2", "API_TOKEN=[REDACTED] (rotated)"],
+      ["c3", "Key __DOKPLOY_REDACTED_SECRET__ABCDEFGHJKMN__ moved"],
+      ["c4", "App settings [REDACTED]"],
     ]) {
       mock.clearAllMocks();
       mocked(apiClient.get).mockResolvedValueOnce(layoutResponse("env:rev-1", MASKED_LAYOUT));
 
       const result = await callTool("env-apply", {
-        scope: "application",
-        id: "app_1",
-        expectedRevision: "env:rev-1",
+        ...layoutTarget,
         layout: [
-          { type: "comment", ref: text.startsWith("Login") ? "c1" : "c2", text },
-          { type: "comment", ref: text.startsWith("Login") ? "c2" : "c1" },
+          ...["c1", "c2", "c3", "c4"].map((other) =>
+            other === ref ? { type: "comment", ref, text } : { type: "comment", ref: other },
+          ),
           { type: "variable", name: "SERVICE_TOKEN" },
           { type: "variable", name: "SERVICE_URL" },
         ],
@@ -2230,6 +2287,27 @@ describe("MCP server tools/list", () => {
       expect(apiClient.get).toHaveBeenCalledTimes(1);
       expect(apiClient.post).not.toHaveBeenCalled();
     }
+  });
+
+  it("answers a stale layout that carries a placeholder with the conflict, without sending it", async () => {
+    mocked(apiClient.get).mockResolvedValueOnce(layoutResponse("env:rev-9", MASKED_LAYOUT));
+
+    const result = await callTool("env-apply", {
+      ...layoutTarget,
+      layout: [
+        { type: "comment", ref: "c1", text: "Login Basic __DOKPLOY_REDACTED_SECRET__ Swagger" },
+        { type: "comment", ref: "c2" },
+        { type: "comment", ref: "c3" },
+        { type: "comment", ref: "c4" },
+        { type: "variable", name: "SERVICE_TOKEN" },
+        { type: "variable", name: "SERVICE_URL" },
+      ],
+    });
+
+    expect(result.isError).toBe(true);
+    expect(resultText(result)).toContain("Conflict while executing env-apply");
+    expect(resultText(result)).toContain("Call env-keys to get the current revision");
+    expect(apiClient.post).not.toHaveBeenCalled();
   });
 
   it("names layout problems from the panel layout without sending the change", async () => {
@@ -2337,6 +2415,14 @@ describe("MCP server tools/list", () => {
         {
           ...target,
           layout: [{ type: "comment", text: "old [REDACTED]" }],
+          expectedRevision: "env:rev-1",
+        },
+        "redacted text that cannot be written back",
+      ],
+      [
+        {
+          ...target,
+          layout: [{ type: "comment", text: "old __DOKPLOY_REDACTED_SECRET__ABCDEFGHJKMN__" }],
           expectedRevision: "env:rev-1",
         },
         "redacted text that cannot be written back",

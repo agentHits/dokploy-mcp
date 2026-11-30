@@ -1,7 +1,6 @@
 import {
   checkEnvToolInput,
   ENV_LAYOUT_PATH,
-  envKeysTool,
   findFullEnvField,
   findLayoutProblem,
   isBlindEnvTool,
@@ -288,12 +287,12 @@ async function executeDeploymentReconcile(
 
 class EnvInputProblem extends Error {}
 class RedactedTextInLayout extends Error {}
+class StaleLayoutRevision extends Error {}
 
 /**
- * Reads the panel layout, names layout problems, and sends comments that came
- * back exactly as env-keys showed them by ref alone. A placeholder that is
- * still in the layout after that is redacted text the model changed, so
- * nothing is sent.
+ * Reads the panel layout, names layout problems, and sends comments that come
+ * back as env-keys shows them by ref alone. A placeholder that is still in the
+ * layout after that is redacted text the model changed, so nothing is sent.
  */
 async function prepareLayoutInput(input: Record<string, unknown>) {
   const { scope, id, field } = input;
@@ -301,10 +300,15 @@ async function prepareLayoutInput(input: Record<string, unknown>) {
   const current = readLayoutOutput(input, response.data);
   const problem = findLayoutProblem(input, current);
   if (problem !== null) throw new EnvInputProblem(problem);
-  // The same redaction as the env-keys answer, so the texts match what was shown.
-  const shown = redactSensitive(current, getClientConfig().extraRedactFields, {
-    base64Content: BASE64_CONTENT_PATHS.has(envKeysTool.path),
-  });
+  if (current.revision !== input.expectedRevision) {
+    // The texts the model saw belong to an older revision and cannot be
+    // compared. Without a placeholder the panel answers 409; with one nothing
+    // may be sent, so the same conflict is answered here.
+    if (containsSecretPlaceholder(input.layout)) throw new StaleLayoutRevision();
+    return input;
+  }
+  // The env-keys redaction, applied to the layout read for this call.
+  const shown = redactSensitive(current, getClientConfig().extraRedactFields);
   const prepared = keepShownComments(input, shown);
   if (containsSecretPlaceholder(prepared.layout)) throw new RedactedTextInLayout();
   return prepared;
@@ -406,6 +410,12 @@ export function createHandler(tool: ToolDefinition) {
       }
       if (error instanceof RedactedTextInLayout) {
         return redactedTextWriteBack(tool);
+      }
+      if (error instanceof StaleLayoutRevision) {
+        return ResponseFormatter.error(
+          `Conflict while executing ${tool.name}`,
+          conflictDetails(tool),
+        );
       }
       const meta = getApiFailureMeta(error);
       const classified = classifyFailure(error);
