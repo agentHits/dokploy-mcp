@@ -1,10 +1,14 @@
 import {
   checkEnvToolInput,
   ENV_LAYOUT_PATH,
+  envKeysTool,
   findFullEnvField,
   findLayoutProblem,
   isBlindEnvTool,
+  keepShownComments,
   parseEnvToolOutput,
+  readLayoutOutput,
+  withoutRefCommentTexts,
 } from "./envTools.js";
 import type { ToolDefinition } from "./types.js";
 import apiClient from "./utils/apiClient.js";
@@ -283,12 +287,27 @@ async function executeDeploymentReconcile(
 }
 
 class EnvInputProblem extends Error {}
+class RedactedTextInLayout extends Error {}
 
-async function checkLayoutAgainstPanel(input: Record<string, unknown>) {
+/**
+ * Reads the panel layout, names layout problems, and sends comments that came
+ * back exactly as env-keys showed them by ref alone. A placeholder that is
+ * still in the layout after that is redacted text the model changed, so
+ * nothing is sent.
+ */
+async function prepareLayoutInput(input: Record<string, unknown>) {
   const { scope, id, field } = input;
   const response = await apiClient.get(ENV_LAYOUT_PATH, { params: { scope, id, field } });
-  const problem = findLayoutProblem(input, response.data);
+  const current = readLayoutOutput(input, response.data);
+  const problem = findLayoutProblem(input, current);
   if (problem !== null) throw new EnvInputProblem(problem);
+  // The same redaction as the env-keys answer, so the texts match what was shown.
+  const shown = redactSensitive(current, getClientConfig().extraRedactFields, {
+    base64Content: BASE64_CONTENT_PATHS.has(envKeysTool.path),
+  });
+  const prepared = keepShownComments(input, shown);
+  if (containsSecretPlaceholder(prepared.layout)) throw new RedactedTextInLayout();
+  return prepared;
 }
 
 async function executeTool(tool: ToolDefinition, input: Record<string, unknown>) {
@@ -307,10 +326,8 @@ async function executeTool(tool: ToolDefinition, input: Record<string, unknown>)
       return parseEnvToolOutput(tool, input, response.data);
     }
     case "env-apply": {
-      if (Array.isArray(input.layout)) {
-        await checkLayoutAgainstPanel(input);
-      }
-      const response = await apiClient.post(tool.path, input);
+      const body = Array.isArray(input.layout) ? await prepareLayoutInput(input) : input;
+      const response = await apiClient.post(tool.path, body);
       return parseEnvToolOutput(tool, input, response.data);
     }
     default: {
@@ -335,7 +352,12 @@ function conflictDetails(tool: ToolDefinition): string {
 
 export function createHandler(tool: ToolDefinition) {
   return async (rawInput: Record<string, unknown>) => {
-    if (containsForbiddenPlaceholder(tool, rawInput)) {
+    // Texts of layout comments that name a ref are checked once the panel
+    // layout is read (prepareLayoutInput): they may be the shown copy of a
+    // comment the model kept as it was.
+    const placeholderInput =
+      tool.execution?.kind === "env-apply" ? withoutRefCommentTexts(rawInput) : rawInput;
+    if (containsForbiddenPlaceholder(tool, placeholderInput)) {
       return redactedTextWriteBack(tool);
     }
 
@@ -381,6 +403,9 @@ export function createHandler(tool: ToolDefinition) {
     } catch (error) {
       if (error instanceof EnvInputProblem) {
         return ResponseFormatter.error(`Invalid input for ${tool.name}`, error.message);
+      }
+      if (error instanceof RedactedTextInLayout) {
+        return redactedTextWriteBack(tool);
       }
       const meta = getApiFailureMeta(error);
       const classified = classifyFailure(error);

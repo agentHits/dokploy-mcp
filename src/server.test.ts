@@ -2152,6 +2152,86 @@ describe("MCP server tools/list", () => {
     });
   });
 
+  // The panel hides a word that looks like a credential with its own
+  // placeholder, and this server turns a KEY=value comment into [REDACTED].
+  const MASKED_LAYOUT = [
+    { type: "comment", ref: "c1", text: "Login Basic __DOKPLOY_REDACTED_SECRET__ Swagger" },
+    { type: "comment", ref: "c2", text: `API_TOKEN=${SECRET}` },
+    { type: "variable", name: "SERVICE_TOKEN" },
+    { type: "variable", name: "SERVICE_URL" },
+  ];
+
+  it("sends a comment that comes back as env-keys showed it with a hidden word by ref alone", async () => {
+    mocked(apiClient.get).mockResolvedValueOnce(layoutResponse("env:rev-1", MASKED_LAYOUT));
+    mocked(apiClient.post).mockResolvedValueOnce({
+      data: {
+        scope: "application",
+        id: "app_1",
+        field: "env",
+        changed: true,
+        revision: "env:rev-2",
+        dryRun: false,
+        variables: [],
+        layout: MASKED_LAYOUT,
+      },
+    });
+    const target = { scope: "application", id: "app_1", expectedRevision: "env:rev-1" };
+
+    const { result, logs } = await callToolCapturingLogs("env-apply", {
+      ...target,
+      layout: [
+        { type: "variable", name: "SERVICE_URL" },
+        { type: "comment", ref: "c1", text: "Login Basic __DOKPLOY_REDACTED_SECRET__ Swagger" },
+        { type: "comment", ref: "c2", text: "API_TOKEN=[REDACTED]" },
+        { type: "variable", name: "SERVICE_TOKEN" },
+      ],
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(apiClient.get).toHaveBeenCalledTimes(1);
+    expect(apiClient.post).toHaveBeenCalledTimes(1);
+    expect(apiClient.post).toHaveBeenCalledWith("/env.apply", {
+      ...target,
+      layout: [
+        { type: "variable", name: "SERVICE_URL" },
+        { type: "comment", ref: "c1" },
+        { type: "comment", ref: "c2" },
+        { type: "variable", name: "SERVICE_TOKEN" },
+      ],
+    });
+    expect(resultData(result).changed).toBe(true);
+    expect(resultText(result)).not.toContain(SECRET);
+    expect(logs).not.toContain(SECRET);
+  });
+
+  it("rejects an edited comment that still carries a hidden word, without sending it", async () => {
+    for (const text of [
+      "Login Basic __DOKPLOY_REDACTED_SECRET__ Swagger v2",
+      "API_TOKEN=[REDACTED] (rotated)",
+    ]) {
+      mock.clearAllMocks();
+      mocked(apiClient.get).mockResolvedValueOnce(layoutResponse("env:rev-1", MASKED_LAYOUT));
+
+      const result = await callTool("env-apply", {
+        scope: "application",
+        id: "app_1",
+        expectedRevision: "env:rev-1",
+        layout: [
+          { type: "comment", ref: text.startsWith("Login") ? "c1" : "c2", text },
+          { type: "comment", ref: text.startsWith("Login") ? "c2" : "c1" },
+          { type: "variable", name: "SERVICE_TOKEN" },
+          { type: "variable", name: "SERVICE_URL" },
+        ],
+      });
+
+      expect(result.isError).toBe(true);
+      expect(resultText(result)).toContain("redacted text that cannot be written back");
+      expect(resultText(result)).not.toContain(SECRET);
+      expect(apiClient.get).toHaveBeenCalledTimes(1);
+      expect(apiClient.post).not.toHaveBeenCalled();
+    }
+  });
+
   it("names layout problems from the panel layout without sending the change", async () => {
     mocked(apiClient.get).mockResolvedValueOnce(layoutResponse());
 
