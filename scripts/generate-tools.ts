@@ -45,8 +45,10 @@ interface ParameterObject {
 const SPEC_PATH = resolve(import.meta.dirname, "../src/generated/openapi.json");
 const OUTPUT_PATH = resolve(import.meta.dirname, "../src/generated/tools.ts");
 const TOOLS_MD_PATH = resolve(import.meta.dirname, "../TOOLS.md");
-const API_PATH_OVERRIDES: Record<string, string> = {
-  "/application.env.upsert": "/application/env/upsert",
+// The panel derives this operationId from the procedure name. Clients and the
+// freeze and log checks in src/handler.ts know the tool by its first name.
+const TOOL_NAME_OVERRIDES: Record<string, string> = {
+  "/application/env/upsert": "application-env-upsert",
 };
 
 // Upstream SCIM endpoints were removed in Dokploy and return HTTP 404; exclude
@@ -55,6 +57,51 @@ const EXCLUDED_PATHS = new Set([
   "/scim.listProviders",
   "/scim.generateToken",
   "/scim.deleteProvider",
+]);
+
+// Operations that never become tools: the panel refuses them to API keys, or
+// they hand out a credential this server would only redact, or they need a
+// person to decide (accounts, ownership, spending money, sign-in protection).
+const PERSON_ONLY_PATHS = [
+  /\.reveal[A-Z]/,
+  /\.(regenerate|remove)WebhookSecret$/,
+  /^\/backup\.(getDownloadUrl|stageRestoreKey)$/,
+  /^\/cloudServer\./,
+  /^\/compose\.loadComposeVariables$/,
+  /^\/domainOverview\.exportCertificate$/,
+  /^\/organization\.updateSensitiveActionVerification$/,
+  /^\/ownershipTransfer\./,
+  /^\/projectExportImport\./,
+  /^\/scim\.(createConnection|rotateCredential)$/,
+  /^\/sensitiveAction\./,
+  /^\/server\.generateConnectCommand$/,
+  /^\/user\.(deleteAccount|deleteAccountByEmail|requestAccountDeletionCode)$/,
+  // Written by hand in src/envTools.ts, with checks a generated tool lacks.
+  /^\/env\./,
+];
+
+function isExcludedPath(path: string): boolean {
+  return EXCLUDED_PATHS.has(path) || PERSON_ONLY_PATHS.some((pattern) => pattern.test(path));
+}
+
+// Tools that change something that already exists.
+const CHANGES_EXISTING = /-(update|save|set[A-Z])/;
+
+// Destructive although the name does not say so: they can cut access to the
+// server or the panel, or run any command.
+const DESTRUCTIVE_PATHS = new Set([
+  "/compose.saveEnvironment",
+  "/domainOverview.recoverTraefik",
+  "/sandbox.exec",
+  "/sandbox.kill",
+  "/serverSecurity.banIp",
+  "/serverSecurity.configureFail2ban",
+  "/serverSecurity.disconnectSession",
+  "/serverSecurity.updateSshSettings",
+  "/settings.fixCertificateConflicts",
+  "/settings.freeUpdateDiskSpace",
+  "/settings.togglePanelPort",
+  "/settings.updateTraefik",
 ]);
 
 interface ExactPathPolicy {
@@ -110,7 +157,7 @@ function deriveAnnotations(
     annotations.readOnlyHint = true;
     annotations.idempotentHint = true;
   }
-  if (isDelete || policy || path === "/compose.saveEnvironment") {
+  if (isDelete || policy || DESTRUCTIVE_PATHS.has(path)) {
     annotations.destructiveHint = true;
   }
   if (policy?.idempotent) {
@@ -150,20 +197,50 @@ function getProjectingResponseSchema(op: OperationObject): string | undefined {
 // (GHSA-mrhx-c7xc-m3w5). Response schemas keep their arrays unbounded.
 const MAX_INPUT_ARRAY_ITEMS = 1000;
 
-function capInputArrays<T>(schema: T): T {
+function adaptInputSchema<T>(schema: T): T {
   if (Array.isArray(schema)) {
-    return schema.map(capInputArrays) as T;
+    return schema.map(adaptInputSchema) as T;
   }
   if (typeof schema !== "object" || schema === null) {
     return schema;
   }
   const record: Record<string, unknown> = Object.fromEntries(
-    Object.entries(schema).map(([key, value]) => [key, capInputArrays(value)]),
+    Object.entries(schema).map(([key, value]) => [key, adaptInputSchema(value)]),
   );
   if (record.type === "array" && record.maxItems === undefined) {
     record.maxItems = MAX_INPUT_ARRAY_ITEMS;
   }
+  // json-schema-to-zod writes these formats as .ip(), which Zod 4 does not have.
+  // The pattern the panel sends along checks the same thing.
+  if ((record.format === "ipv4" || record.format === "ipv6") && record.pattern !== undefined) {
+    delete record.format;
+  }
   return record as T;
+}
+
+// The SDK fills a default in before the call is sent, so a tool that changes one
+// setting would reset every other setting the model left out. Without defaults
+// an optional field keeps its stored value, and a required one is asked for.
+function withoutDefaults<T>(schema: T): T {
+  if (Array.isArray(schema)) {
+    return schema.map(withoutDefaults) as T;
+  }
+  if (typeof schema !== "object" || schema === null) {
+    return schema;
+  }
+  return Object.fromEntries(
+    Object.entries(schema)
+      .filter(([key]) => key !== "default")
+      .map(([key, value]) => [
+        key,
+        // The keys in here are field names, and a field may be called "default".
+        key === "properties"
+          ? Object.fromEntries(
+              Object.entries(value).map(([name, field]) => [name, withoutDefaults(field)]),
+            )
+          : withoutDefaults(value),
+      ]),
+  ) as T;
 }
 
 function formatTitle(operationId: string): string {
@@ -176,9 +253,12 @@ function formatTitle(operationId: string): string {
 
 function getZodSchema(op: OperationObject, method: string, path: string): string {
   if (method === "post" && op.requestBody?.content?.["application/json"]?.schema) {
-    const sourceSchema = capInputArrays(op.requestBody.content["application/json"].schema);
+    const bodySchema = adaptInputSchema(op.requestBody.content["application/json"].schema);
+    const sourceSchema = CHANGES_EXISTING.test(op.operationId)
+      ? withoutDefaults(bodySchema)
+      : bodySchema;
     const schema =
-      path === "/compose/env/upsert" &&
+      (path === "/compose/env/upsert" || path === "/application/env/upsert") &&
       typeof sourceSchema === "object" &&
       sourceSchema !== null &&
       sourceSchema.type === "object" &&
@@ -213,7 +293,7 @@ function getZodSchema(op: OperationObject, method: string, path: string): string
     }
 
     return jsonSchemaToZod(
-      capInputArrays({
+      adaptInputSchema({
         type: "object",
         properties,
         ...(required.length > 0 ? { required } : {}),
@@ -405,7 +485,7 @@ function generateToolsMd(entries: ToolMdEntry[]): string {
   const lines: string[] = [
     "# Dokploy MCP Server - Tools Documentation",
     "",
-    "> Auto-generated from the [Dokploy OpenAPI spec](https://docs.dokploy.com/openapi.json). Run `bun run generate` to update.",
+    "> Auto-generated from src/generated/openapi.json. Run `bun run generate` to update.",
     "",
     `- **Total Tools**: ${entries.length}`,
     `- **Categories**: ${grouped.size}`,
@@ -480,7 +560,7 @@ function main() {
   let errorCount = 0;
 
   for (const [path, methods] of paths) {
-    if (EXCLUDED_PATHS.has(path)) {
+    if (isExcludedPath(path)) {
       continue;
     }
     for (const [method, op] of Object.entries(methods)) {
@@ -492,8 +572,7 @@ function main() {
 
       try {
         const exactPolicy = EXACT_PATH_POLICIES[`${method.toUpperCase()} ${path}`];
-        const toolName = exactPolicy?.name ?? operationId;
-        const apiPath = API_PATH_OVERRIDES[path] ?? path;
+        const toolName = exactPolicy?.name ?? TOOL_NAME_OVERRIDES[path] ?? operationId;
         const zodSchema = getZodSchema(op, method, path);
         const sourceDescription =
           path === "/compose.saveEnvironment"
@@ -503,7 +582,7 @@ function main() {
               op.description ||
               `${method.toUpperCase()} ${path}`;
         const description = sourceDescription.replace(/`/g, "'").replace(/\\/g, "\\\\");
-        const title = exactPolicy?.title ?? formatTitle(operationId);
+        const title = exactPolicy?.title ?? formatTitle(toolName);
         const annotations = deriveAnnotations(method, operationId, path, exactPolicy);
         const tag = exactPolicy?.tag ?? op.tags?.[0] ?? "unknown";
         const outputSchema = exactPolicy ? getProjectingResponseSchema(op) : undefined;
@@ -517,7 +596,7 @@ function main() {
     description: ${JSON.stringify(description)},
     tag: ${JSON.stringify(tag)},
     method: ${JSON.stringify(method.toUpperCase() as "GET" | "POST")},
-    path: ${JSON.stringify(apiPath)},
+    path: ${JSON.stringify(path)},
     schema: ${zodSchema},
     annotations: {
       title: ${JSON.stringify(title)},
