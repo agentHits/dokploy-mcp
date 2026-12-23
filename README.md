@@ -2,9 +2,9 @@
 
 [![npm version](https://img.shields.io/npm/v/@dokploy/mcp.svg)](https://www.npmjs.com/package/@dokploy/mcp) [<img alt="Install in VS Code (npx)" src="https://img.shields.io/badge/VS_Code-VS_Code?style=flat-square&label=Install%20Dokploy%20MCP&color=0098FF">](https://insiders.vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%7B%22name%22%3A%22dokploy-mcp%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40dokploy%2Fmcp%40latest%22%5D%7D)
 
-Dokploy MCP Server exposes **all Dokploy API endpoints** as tools consumable via the Model Context Protocol (MCP). It allows MCP-compatible clients (e.g., AI models, other applications) to interact with your Dokploy server programmatically.
+Dokploy MCP Server exposes the Dokploy API as tools consumable via the Model Context Protocol (MCP). It allows MCP-compatible clients (e.g., AI models, other applications) to interact with your Dokploy server programmatically.
 
-With **601 tools** across **57 categories**, this server provides complete coverage of the Dokploy API — from project and application management to databases, notifications, SSO, Docker, backups, and more.
+With **682 tools** across **62 categories**, this server covers the Dokploy API — from project and application management to databases, notifications, SSO, Docker, backups, and more.
 
 ## Getting Started
 
@@ -401,11 +401,15 @@ Request bodies are limited to 4 MB, with or without `Content-Length`; a larger b
 
 `docker-compose.yml` publishes the port on `127.0.0.1` (`EXTERNAL_HOST`). Before you publish it on other interfaces, set `MCP_AUTH_TOKEN` and put TLS in front of the server, so the token does not travel in plain text.
 
-## Available Tools (601)
+## Available Tools (682)
 
-This MCP server provides **601 tools** covering the Dokploy API, organized into **57 categories** — including projects, applications, Docker Compose, environments, deployments (with deploy freeze controls via `application-setDeployFreeze`, `compose-setDeployFreeze`, and `environment-setDeployFreeze`), databases (PostgreSQL, MySQL, MariaDB, MongoDB, Redis, LibSQL), servers, Docker, Swarm/Cluster, backups, notifications, Git providers, SSO, DNS/vault/forward-auth integrations, and blind environment variable management (`env-keys`, `env-apply`).
+This MCP server provides **682 tools** covering the Dokploy API, organized into **62 categories** — including projects, applications, Docker Compose, environments, deployments (with deploy freeze controls via `application-setDeployFreeze`, `compose-setDeployFreeze`, and `environment-setDeployFreeze`), databases (PostgreSQL, MySQL, MariaDB, MongoDB, Redis, LibSQL), servers, Docker, Swarm/Cluster, backups, notifications, Git providers, SSO, DNS/vault/forward-auth integrations, and blind environment variable management (`env-keys`, `env-apply`).
 
 See the auto-generated [TOOLS.md](./TOOLS.md) for the complete, up-to-date catalog of all categories, tools, HTTP methods, and parameters.
+
+Some API operations are left out on purpose: those that reveal a stored secret (`*-reveal*`, webhook secrets, certificate keys, project exports), and those that need a person to decide (deleting an account, transferring ownership, buying cloud servers). Use the panel for them.
+
+Tools that change something that exists never fill in defaults. An optional field you leave out keeps its stored value, and a missing required field is reported instead of being reset.
 
 ### Tool Filtering
 
@@ -449,9 +453,9 @@ All tools include semantic annotations (`readOnlyHint`, `destructiveHint`, `idem
 
 Built with **@modelcontextprotocol/sdk**, **TypeScript**, and **Zod** for type-safe schema validation:
 
-- **601 Tools** across **57 categories** covering the Dokploy API
+- **682 Tools** across **62 categories** covering the Dokploy API
 - **Multiple Transports**: Stdio (default) and HTTP (Streamable HTTP + legacy SSE)
-- **Auto-generated Tools**: Tools are generated from the Dokploy OpenAPI spec via `bun run generate:all`
+- **Auto-generated Tools**: Tools are generated from the Dokploy OpenAPI spec of the panel this server talks to
 - **Tool Filtering**: Load only the categories you need via `DOKPLOY_ENABLED_TAGS`
 - **Robust Error Handling**: Centralized API client with interceptors and retry logic
 - **Type Safety**: Full TypeScript with Zod schema validation
@@ -473,10 +477,11 @@ Build:
 bun run build
 ```
 
-Regenerate tools from the Dokploy OpenAPI spec:
+Regenerate tools from the OpenAPI spec of your panel. For the fork, run `bun run generate:openapi` in the panel repository first; the spec on docs.dokploy.com describes the upstream panel.
 
 ```bash
-bun run generate:all
+bun run fetch-openapi ../dokploy/openapi.json
+bun run generate
 ```
 
 ### Local Configuration Example

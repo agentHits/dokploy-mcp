@@ -59,7 +59,7 @@ const RECOVERY_PATHS = [
   "/deployment/reconcile",
 ] as const;
 const VERIFIED_RECOVERY_SUBTREE_SHA256 =
-  "78518af26ac6c3eb11f0bd68df9dd4d821d00f5401ce160286aa26bac8125251";
+  "0cc22814530266ec6b6251eac70b63b717ab99499be03101f726346bc7cb2187";
 
 function responseText(result: { content: Array<{ type: string; text?: string }> }) {
   return result.content.map((item) => (item.type === "text" ? (item.text ?? "") : "")).join("\n");
@@ -517,7 +517,7 @@ describe("MCP server tools/list", () => {
     const tool = tools.find((candidate) => candidate.name === "application-env-upsert");
 
     expect(tool).toBeDefined();
-    expect(tool?.description).toBe("POST /application.env.upsert");
+    expect(tool?.description).toBe("POST /application/env/upsert");
 
     const schema = tool?.inputSchema as Record<string, unknown>;
     const properties = schema.properties as Record<string, Record<string, unknown>>;
@@ -561,6 +561,45 @@ describe("MCP server tools/list", () => {
         },
       }).success,
     ).toBe(false);
+  });
+
+  it("sends only the fields the model named when a tool changes something", async () => {
+    mocked(apiClient.post).mockResolvedValue({ data: true });
+    const client = await createConnectedClient();
+    try {
+      for (const [name, path, args] of [
+        ["libsql-update", "/libsql.update", { libsqlId: "libsql_1", name: "db" }],
+        [
+          "server-update",
+          "/server.update",
+          {
+            serverId: "server_1",
+            name: "remote",
+            description: "",
+            ipAddress: "203.0.113.7",
+            port: 22,
+            username: "root",
+            sshKeyId: "key_1",
+            serverType: "deploy",
+          },
+        ],
+      ] as const) {
+        const result = await client.callTool({ name, arguments: { ...args } });
+        expect(result.isError, responseText(result as never)).not.toBe(true);
+        expect(apiClient.post).toHaveBeenLastCalledWith(path, args);
+      }
+
+      mocked(apiClient.post).mockClear();
+      const incomplete = await client.callTool({
+        name: "port-update",
+        arguments: { portId: "port_1", publishedPort: 53, targetPort: 53, publishMode: "host" },
+      });
+      expect(incomplete.isError).toBe(true);
+      expect(responseText(incomplete as never)).toContain("protocol");
+      expect(apiClient.post).not.toHaveBeenCalled();
+    } finally {
+      await client.close();
+    }
   });
 
   it("routes application env upsert without full environment replacement or raw value output", async () => {

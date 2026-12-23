@@ -19,7 +19,6 @@
     "dev:sse": "bun run build && bun run start:sse",
     "fetch-openapi": "bun scripts/fetch-openapi.ts",
     "generate": "bun scripts/generate-tools.ts",
-    "generate:all": "bun run fetch-openapi && bun run generate",
     "lint": "biome check",
     "lint:fix": "biome check --write",
     "format": "biome format --write",

@@ -1,9 +1,9 @@
 # Dokploy MCP Server - Tools Documentation
 
-> Auto-generated from the [Dokploy OpenAPI spec](https://docs.dokploy.com/openapi.json). Run `bun run generate` to update.
+> Auto-generated from src/generated/openapi.json. Run `bun run generate` to update.
 
-- **Total Tools**: 601
-- **Categories**: 57
+- **Total Tools**: 682
+- **Categories**: 62
 
 Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv`) are not exposed. Variables are managed with `env-keys` and `env-apply`, which never return values.
 
@@ -11,9 +11,9 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 
 - [admin](#admin) (1 tools)
 - [ai](#ai) (14 tools)
-- [application](#application) (33 tools)
-- [auditLog](#auditLog) (1 tools)
-- [backup](#backup) (12 tools)
+- [application](#application) (37 tools)
+- [auditLog](#auditLog) (2 tools)
+- [backup](#backup) (13 tools)
 - [bitbucket](#bitbucket) (7 tools)
 - [certificates](#certificates) (5 tools)
 - [cluster](#cluster) (4 tools)
@@ -26,19 +26,20 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 - [dockerDiskUsage](#dockerDiskUsage) (3 tools)
 - [dockerImage](#dockerImage) (3 tools)
 - [dockerVolume](#dockerVolume) (8 tools)
-- [domain](#domain) (10 tools)
+- [domain](#domain) (11 tools)
+- [domainOverview](#domainOverview) (5 tools)
 - [env](#env) (2 tools)
 - [environment](#environment) (8 tools)
-- [forwardAuth](#forwardAuth) (10 tools)
+- [forwardAuth](#forwardAuth) (12 tools)
 - [gitea](#gitea) (8 tools)
-- [github](#github) (6 tools)
+- [github](#github) (7 tools)
 - [gitlab](#gitlab) (7 tools)
 - [gitProvider](#gitProvider) (4 tools)
 - [libsql](#libsql) (13 tools)
 - [licenseKey](#licenseKey) (6 tools)
 - [mariadb](#mariadb) (15 tools)
 - [mongo](#mongo) (15 tools)
-- [mounts](#mounts) (6 tools)
+- [mounts](#mounts) (7 tools)
 - [mysql](#mysql) (15 tools)
 - [network](#network) (9 tools)
 - [notification](#notification) (41 tools)
@@ -48,21 +49,25 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 - [port](#port) (4 tools)
 - [postgres](#postgres) (15 tools)
 - [previewDeployment](#previewDeployment) (4 tools)
-- [project](#project) (11 tools)
+- [project](#project) (13 tools)
 - [redirects](#redirects) (4 tools)
 - [redis](#redis) (15 tools)
 - [registry](#registry) (7 tools)
 - [rollback](#rollback) (2 tools)
+- [sandbox](#sandbox) (11 tools)
 - [schedule](#schedule) (6 tools)
+- [scim](#scim) (4 tools)
 - [security](#security) (4 tools)
-- [server](#server) (19 tools)
-- [settings](#settings) (51 tools)
+- [server](#server) (26 tools)
+- [serverSecurity](#serverSecurity) (12 tools)
+- [settings](#settings) (69 tools)
 - [sshKey](#sshKey) (7 tools)
 - [sso](#sso) (11 tools)
-- [stripe](#stripe) (10 tools)
+- [stripe](#stripe) (9 tools)
 - [swarm](#swarm) (4 tools)
 - [tag](#tag) (8 tools)
-- [user](#user) (26 tools)
+- [telemetryProvider](#telemetryProvider) (11 tools)
+- [user](#user) (27 tools)
 - [vaultProvider](#vaultProvider) (7 tools)
 - [volumeBackups](#volumeBackups) (6 tools)
 - [whitelabeling](#whitelabeling) (4 tools)
@@ -78,7 +83,7 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | Tool | Method | Parameters |
 |------|--------|------------|
 | `ai-one` | GET | `aiId` (string) |
-| `ai-getModels` | GET | `apiUrl` (string), `apiKey` (string) |
+| `ai-getModels` | GET | `apiUrl` (string), `apiKey` (string), `aiId`? |
 | `ai-create` | POST | `name` (string), `apiUrl` (string), `apiKey` (string), `model` (string), `isEnabled` (boolean) |
 | `ai-update` | POST | `aiId` (string), +6 optional |
 | `ai-getAll` | GET | None |
@@ -88,7 +93,7 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `ai-saveCustomProviders` | POST | `providers` (object[]) |
 | `ai-getEnabledProviders` | GET | None |
 | `ai-analyzeLogs` | POST | `aiId` (string), `logs` (string), `context` ("build" | "runtime") |
-| `ai-testConnection` | POST | `apiUrl` (string), `apiKey` (string), `model` (string) |
+| `ai-testConnection` | POST | `apiUrl` (string), `apiKey` (string), `model` (string), `aiId`? |
 | `ai-suggest` | POST | `aiId` (string), `input` (string), `serverId`? |
 | `ai-deploy` | POST | `environmentId` (string), `id` (string), `dockerCompose` (string), `envVariables` (string), `name` (string), `description` (string), `serverId`?, `domains`?, `configFiles`? |
 
@@ -99,19 +104,20 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `application-create` | POST | `name` (string), `environmentId` (string), +4 optional |
 | `application-deployNginxQuickstart` | POST | `environmentId` (string), `serverId`? |
 | `application-one` | GET | `applicationId` (string) |
+| `application-setDeployFreeze` | POST | `applicationId` (string), `frozen` (boolean), `durationMinutes`?, `reason`? |
 | `application-reload` | POST | `appName` (string), `applicationId` (string) |
-| `application-delete` | POST | `applicationId` (string) |
+| `application-delete` | POST | `applicationId` (string), `panelOnly`? |
 | `application-stop` | POST | `applicationId` (string) |
 | `application-start` | POST | `applicationId` (string) |
 | `application-redeploy` | POST | `applicationId` (string), `title`?, `description`?, `force`? |
-| `application-setDeployFreeze` | POST | `applicationId` (string), `frozen` (boolean), `durationMinutes`?, `reason`? |
-| `application-saveBuildType` | POST | `applicationId` (string), `buildType` ("dockerfile" | "heroku_buildpacks" | "paketo_buildpacks" | "nixpacks" | "static" | "railpack"), `dockerfile` (string | null), `dockerContextPath` (string | null), `dockerBuildStage` (string | null), `herokuVersion` (string | null), `railpackVersion` (string | null), `publishDirectory`?, `isStaticSpa`? |
-| `application-saveGithubProvider` | POST | `applicationId` (string), `repository` (string | null), `owner` (string | null), `buildPath` (string | null), `githubId` (string | null), `branch` (string), `triggerType` ("push" | "tag"), `enableSubmodules`?, `watchPaths`? |
-| `application-saveGitlabProvider` | POST | `applicationId` (string), `gitlabBuildPath` (string | null), `gitlabOwner` (string | null), `gitlabRepository` (string | null), `gitlabId` (string | null), `gitlabProjectId` (number | null), `gitlabPathNamespace` (string | null), `gitlabBranch` (string), `enableSubmodules`?, `watchPaths`? |
-| `application-saveBitbucketProvider` | POST | `bitbucketBuildPath` (string | null), `bitbucketOwner` (string | null), `bitbucketRepository` (string | null), `bitbucketRepositorySlug` (string | null), `bitbucketId` (string | null), `applicationId` (string), `bitbucketBranch` (string), `enableSubmodules`?, `watchPaths`? |
-| `application-saveGiteaProvider` | POST | `applicationId` (string), `giteaBuildPath` (string | null), `giteaOwner` (string | null), `giteaRepository` (string | null), `giteaId` (string | null), `giteaBranch` (string), `enableSubmodules`?, `watchPaths`? |
-| `application-saveDockerProvider` | POST | `dockerImage` (string | null), `applicationId` (string), `username` (string | null), `password` (string | null), `registryUrl` (string | null) |
-| `application-saveGitProvider` | POST | `applicationId` (string), `customGitBuildPath` (string | null), `customGitUrl` (string | null), `watchPaths` (array | null), `customGitBranch` (string), `enableSubmodules`?, `customGitSSHKeyId`? |
+| `application-env-upsert` | POST | `applicationId` (string), `variables` (object), +4 optional |
+| `application-saveBuildType` | POST | `applicationId` (string), `buildType` ("dockerfile" | "heroku_buildpacks" | "paketo_buildpacks" | "nixpacks" | "static" | "railpack"), `dockerfile` (string,null), `dockerContextPath` (string,null), `dockerBuildStage` (string | null), `herokuVersion` (string | null), `railpackVersion` (string | null), `publishDirectory`?, `isStaticSpa`? |
+| `application-saveGithubProvider` | POST | `applicationId` (string), `repository` (string,null), `owner` (string,null), `buildPath` (string,null), `githubId` (string,null), `branch` (string), `triggerType` ("push" | "tag"), `enableSubmodules`?, `watchPaths`? |
+| `application-saveGitlabProvider` | POST | `applicationId` (string), `gitlabBuildPath` (string,null), `gitlabOwner` (string,null), `gitlabRepository` (string,null), `gitlabId` (string,null), `gitlabProjectId` (integer | null), `gitlabPathNamespace` (string,null), `gitlabBranch` (string), `enableSubmodules`?, `watchPaths`? |
+| `application-saveBitbucketProvider` | POST | `bitbucketBuildPath` (string,null), `bitbucketOwner` (string,null), `bitbucketRepository` (string,null), `bitbucketRepositorySlug` (string,null), `bitbucketId` (string,null), `applicationId` (string), `bitbucketBranch` (string), `enableSubmodules`?, `watchPaths`? |
+| `application-saveGiteaProvider` | POST | `applicationId` (string), `giteaBuildPath` (string,null), `giteaOwner` (string,null), `giteaRepository` (string,null), `giteaId` (string,null), `giteaBranch` (string), `enableSubmodules`?, `watchPaths`? |
+| `application-saveDockerProvider` | POST | `dockerImage` (string,null), `applicationId` (string), `username` (string,null), `password` (string,null), `registryUrl` (string,null) |
+| `application-saveGitProvider` | POST | `applicationId` (string), `customGitBuildPath` (string,null), `customGitUrl` (string,null), `watchPaths` (array | null), `customGitBranch` (string), `enableSubmodules`?, `customGitSSHKeyId`? |
 | `application-disconnectGitProvider` | POST | `applicationId` (string) |
 | `application-markRunning` | POST | `applicationId` (string) |
 | `application-update` | POST | `applicationId` (string), +99 optional |
@@ -120,29 +126,33 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `application-cleanQueues` | POST | `applicationId` (string) |
 | `application-clearDeployments` | POST | `applicationId` (string) |
 | `application-killBuild` | POST | `applicationId` (string) |
+| `application-highAvailabilityStatus` | GET | `applicationId` (string), `workersOnly`? |
+| `application-highAvailabilityReplicas` | GET | `applicationId` (string) |
+| `application-setHighAvailability` | POST | `applicationId` (string), `enabled` (boolean), `workersOnly`? |
+| `application-rebalanceHighAvailability` | POST | `applicationId` (string) |
 | `application-readTraefikConfig` | GET | `applicationId` (string) |
 | `application-dropDeployment` | POST | None |
 | `application-updateTraefikConfig` | POST | `applicationId` (string), `traefikConfig` (string) |
-| `application-readAppMonitoring` | GET | `appName` (string) |
+| `application-readAppMonitoring` | GET | `appName` (string), `serviceId`? |
 | `application-move` | POST | `applicationId` (string), `targetEnvironmentId` (string) |
 | `application-cancelDeployment` | POST | `applicationId` (string) |
 | `application-search` | GET | +11 optional |
 | `application-readLogs` | GET | `applicationId` (string), `tail`?, `since`?, `search`? |
-| `application-env-upsert` | POST | `applicationId` (string), `variables` (object), +4 optional |
 
 ## auditLog
 
 | Tool | Method | Parameters |
 |------|--------|------------|
 | `auditLog-all` | GET | +9 optional |
+| `auditLog-export` | GET | +7 optional |
 
 ## backup
 
 | Tool | Method | Parameters |
 |------|--------|------------|
-| `backup-create` | POST | `schedule` (string), `prefix` (string), `destinationId` (string), `database` (string), `databaseType` ("postgres" | "mariadb" | "mysql" | "mongo" | "web-server" | "libsql"), +13 optional |
+| `backup-create` | POST | `schedule` (string), `prefix` (string), `destinationId` (string), `database` (string), `databaseType` ("postgres" | "mariadb" | "mysql" | "mongo" | "web-server" | "libsql"), `backupType` ("database" | "compose"), +13 optional |
 | `backup-one` | GET | `backupId` (string) |
-| `backup-update` | POST | `schedule` (string), `enabled` (boolean | null), `prefix` (string), `backupId` (string), `destinationId` (string), `database` (string), `keepLatestCount` (number | null), `serviceName` (string | null), `metadata` (unknown | null), `databaseType` ("postgres" | "mariadb" | "mysql" | "mongo" | "web-server" | "libsql"), `includeEncryptionKey`? |
+| `backup-update` | POST | `schedule` (string), `enabled` (boolean,null), `prefix` (string), `backupId` (string), `destinationId` (string), `database` (string), `keepLatestCount` (integer | null), `databaseType` ("postgres" | "mariadb" | "mysql" | "mongo" | "web-server" | "libsql"), +4 optional |
 | `backup-remove` | POST | `backupId` (string) |
 | `backup-manualBackupPostgres` | POST | `backupId` (string) |
 | `backup-manualBackupMySql` | POST | `backupId` (string) |
@@ -151,7 +161,8 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `backup-manualBackupMongo` | POST | `backupId` (string) |
 | `backup-manualBackupLibsql` | POST | `backupId` (string) |
 | `backup-manualBackupWebServer` | POST | `backupId` (string) |
-| `backup-listBackupFiles` | GET | `destinationId` (string), `search` (string), `serverId`? |
+| `backup-listBackupFiles` | GET | `destinationId` (string), `search` (string), `serverId`?, `webServerBackups`? |
+| `backup-listBackupFilesByBackupId` | GET | `backupId` (string) |
 
 ## bitbucket
 
@@ -169,7 +180,7 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 
 | Tool | Method | Parameters |
 |------|--------|------------|
-| `certificates-create` | POST | `name` (string), `certificateData` (string), `privateKey` (string), `organizationId` (string), +4 optional |
+| `certificates-create` | POST | `name` (string), `certificateData` (string), `privateKey` (string), `organizationId` (string), `certificateId`?, `autoRenew`?, `serverId`? |
 | `certificates-one` | GET | `certificateId` (string) |
 | `certificates-remove` | POST | `certificateId` (string) |
 | `certificates-all` | GET | None |
@@ -188,11 +199,12 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 
 | Tool | Method | Parameters |
 |------|--------|------------|
+| `compose_env_upsert` | POST | `composeId` (string), `variables` (object), `dryRun`?, `expectedRevision`? |
 | `compose-create` | POST | `name` (string), `environmentId` (string), +6 optional |
 | `compose-one` | GET | `composeId` (string) |
-| `compose-update` | POST | `composeId` (string), +46 optional |
 | `compose-setDeployFreeze` | POST | `composeId` (string), `frozen` (boolean), `durationMinutes`?, `reason`? |
-| `compose-delete` | POST | `composeId` (string), `deleteVolumes` (boolean) |
+| `compose-update` | POST | `composeId` (string), +45 optional |
+| `compose-delete` | POST | `composeId` (string), `deleteVolumes`?, `panelOnly`? |
 | `compose-cleanQueues` | POST | `composeId` (string) |
 | `compose-clearDeployments` | POST | `composeId` (string) |
 | `compose-killBuild` | POST | `composeId` (string) |
@@ -203,6 +215,7 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `compose-isolatedDeployment` | POST | `composeId` (string), `suffix`? |
 | `compose-getConvertedCompose` | GET | `composeId` (string) |
 | `compose-deploy` | POST | `composeId` (string), +4 optional |
+| `compose_deploy_exact` | POST | `composeId` (string), `expectedRevision` (string), `idempotencyKey` (string), `force`? |
 | `compose-redeploy` | POST | `composeId` (string), +4 optional |
 | `compose-stop` | POST | `composeId` (string) |
 | `compose-start` | POST | `composeId` (string) |
@@ -219,16 +232,14 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `compose-cancelDeployment` | POST | `composeId` (string) |
 | `compose-search` | GET | +8 optional |
 | `compose-readLogs` | GET | `composeId` (string), `containerId` (string), `tail`?, `since`?, `search`? |
-| `compose_deploy_exact` | POST | `composeId` (string), `expectedRevision` (string), `idempotencyKey` (string), `force`? |
-| `compose_env_upsert` | POST | `composeId` (string), `variables` (object), `dryRun`?, `expectedRevision`? |
 
 ## customRole
 
 | Tool | Method | Parameters |
 |------|--------|------------|
 | `customRole-all` | GET | None |
-| `customRole-create` | POST | `roleName` (string), `permissions` (object) |
-| `customRole-update` | POST | `roleName` (string), `permissions` (object), `newRoleName`? |
+| `customRole-create` | POST | `roleName` (string), `permissions` (object), `allowedDomains`?, `requireHttps`? |
+| `customRole-update` | POST | `roleName` (string), `permissions` (object), `newRoleName`?, `allowedDomains`?, `requireHttps`? |
 | `customRole-remove` | POST | `roleName` (string) |
 | `customRole-membersByRole` | GET | `roleName` (string) |
 | `customRole-getStatements` | GET | None |
@@ -237,6 +248,7 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 
 | Tool | Method | Parameters |
 |------|--------|------------|
+| `deployment_reconcile` | POST | `composeId` (string), `operationId` (string), `repair`?, `force`? |
 | `deployment-all` | GET | `applicationId` (string) |
 | `deployment-allByCompose` | GET | `composeId` (string) |
 | `deployment-allByServer` | GET | `serverId` (string) |
@@ -246,18 +258,17 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `deployment-killProcess` | POST | `deploymentId` (string) |
 | `deployment-removeDeployment` | POST | `deploymentId` (string) |
 | `deployment-readLogs` | GET | `deploymentId` (string), `tail`? |
-| `deployment_reconcile` | POST | `composeId` (string), `operationId` (string), `repair`?, `force`? |
 
 ## destination
 
 | Tool | Method | Parameters |
 |------|--------|------------|
-| `destination-create` | POST | `name` (string), `provider` (string | null), `accessKey` (string), `bucket` (string), `region` (string), `endpoint` (string), `secretAccessKey` (string), `additionalFlags` (array | null), `serverId`? |
-| `destination-testConnection` | POST | `name` (string), `provider` (string | null), `accessKey` (string), `bucket` (string), `region` (string), `endpoint` (string), `secretAccessKey` (string), `additionalFlags` (array | null), `serverId`? |
+| `destination-create` | POST | `name` (string), `provider` (string,null), `accessKey` (string), `bucket` (string), `region` (string), `endpoint` (string), `secretAccessKey` (string), `additionalFlags` (array | null), +4 optional |
+| `destination-testConnection` | POST | `name` (string), `provider` (string,null), `accessKey` (string), `bucket` (string), `region` (string), `endpoint` (string), `secretAccessKey` (string), `additionalFlags` (array | null), +5 optional |
 | `destination-one` | GET | `destinationId` (string) |
 | `destination-all` | GET | None |
 | `destination-remove` | POST | `destinationId` (string) |
-| `destination-update` | POST | `name` (string), `accessKey` (string), `bucket` (string), `region` (string), `endpoint` (string), `secretAccessKey` (string), `destinationId` (string), `provider` (string | null), `additionalFlags` (array | null), `serverId`? |
+| `destination-update` | POST | `name` (string), `accessKey` (string), `bucket` (string), `region` (string), `endpoint` (string), `secretAccessKey` (string), `destinationId` (string), `provider` (string,null), `additionalFlags` (array | null), +4 optional |
 
 ## dnsProvider
 
@@ -302,7 +313,7 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 
 | Tool | Method | Parameters |
 |------|--------|------------|
-| `dockerDiskUsage-getDiskUsage` | GET | `serverId`? |
+| `dockerDiskUsage-getDiskUsage` | GET | `detailLimit`?, `serverId`? |
 | `dockerDiskUsage-getBuildCache` | GET | `serverId`? |
 | `dockerDiskUsage-pruneBuildCache` | POST | `serverId`? |
 
@@ -335,12 +346,23 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `domain-byApplicationId` | GET | `applicationId` (string) |
 | `domain-byComposeId` | GET | `composeId` (string) |
 | `domain-generateDomain` | POST | `appName` (string), `serverId`? |
+| `domain-restriction` | GET | None |
 | `domain-canGenerateTraefikMeDomains` | GET | `serverId` (string) |
 | `domain-update` | POST | `host` (string), `domainId` (string), +13 optional |
 | `domain-toggleEnable` | POST | `domainId` (string) |
 | `domain-one` | GET | `domainId` (string) |
 | `domain-delete` | POST | `domainId` (string) |
 | `domain-validateDomain` | POST | `domain` (string), `serverId`? |
+
+## domainOverview
+
+| Tool | Method | Parameters |
+|------|--------|------------|
+| `domainOverview-list` | GET | None |
+| `domainOverview-traefikLogs` | GET | `serverId`? |
+| `domainOverview-deleteUnusedCertificates` | POST | `serverId` (string | null), `domains` (string | object[]) |
+| `domainOverview-clearStaleDeletionLock` | POST | `serverId` (string | null) |
+| `domainOverview-recoverTraefik` | POST | `serverId` (string | null) |
 
 ## env
 
@@ -358,7 +380,7 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `environment-setDeployFreeze` | POST | `environmentId` (string), `frozen` (boolean), `durationMinutes`?, `reason`? |
 | `environment-byProjectId` | GET | `projectId` (string) |
 | `environment-remove` | POST | `environmentId` (string) |
-| `environment-update` | POST | `environmentId` (string), +4 optional |
+| `environment-update` | POST | `environmentId` (string), `name`?, `description`?, `env`? |
 | `environment-duplicate` | POST | `environmentId` (string), `name` (string), `description`? |
 | `environment-search` | GET | +6 optional |
 
@@ -366,28 +388,30 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 
 | Tool | Method | Parameters |
 |------|--------|------------|
-| `forwardAuth-getAuthDomain` | GET | `serverId` (string | null) |
-| `forwardAuth-setAuthDomain` | POST | `serverId` (string | null), `authDomain` (string), `https`?, `certificateType`?, `customCertResolver`? |
-| `forwardAuth-removeAuthDomain` | POST | `serverId` (string | null) |
+| `forwardAuth-getAuthDomain` | GET | `serverId` (string,null) |
+| `forwardAuth-setAuthDomain` | POST | `serverId` (string,null), `authDomain` (string), `https`?, `certificateType`?, `customCertResolver`? |
+| `forwardAuth-removeAuthDomain` | POST | `serverId` (string,null) |
 | `forwardAuth-listProviders` | GET | None |
 | `forwardAuth-serverStatus` | GET | None |
-| `forwardAuth-deployOnServer` | POST | `serverId` (string | null), `providerId` (string) |
-| `forwardAuth-removeOnServer` | POST | `serverId` (string | null) |
+| `forwardAuth-deployOnServer` | POST | `serverId` (string,null), `providerId` (string) |
+| `forwardAuth-removeOnServer` | POST | `serverId` (string,null) |
 | `forwardAuth-status` | GET | `domainId` (string) |
 | `forwardAuth-enable` | POST | `domainId` (string) |
 | `forwardAuth-disable` | POST | `domainId` (string) |
+| `forwardAuth-setPreviewEnabled` | POST | `applicationId` (string), `enabled` (boolean) |
+| `forwardAuth-setAllowlist` | POST | `applicationId` (string), `emails` (array | null), `groups` (array | null), `emailDomains` (array | null) |
 
 ## gitea
 
 | Tool | Method | Parameters |
 |------|--------|------------|
-| `gitea-create` | POST | `giteaUrl` (string), `name` (string), +13 optional |
+| `gitea-create` | POST | `giteaUrl` (string), `name` (string), +14 optional |
 | `gitea-one` | GET | `giteaId` (string) |
 | `gitea-giteaProviders` | GET | None |
 | `gitea-getGiteaRepositories` | GET | `giteaId` (string) |
 | `gitea-getGiteaBranches` | GET | `owner` (string), `repositoryName` (string), `giteaId`? |
 | `gitea-testConnection` | POST | `giteaId`?, `organizationName`? |
-| `gitea-update` | POST | `giteaId` (string), `giteaUrl` (string), `gitProviderId` (string), `name` (string), +11 optional |
+| `gitea-update` | POST | `giteaId` (string), `giteaUrl` (string), `gitProviderId` (string), `name` (string), +12 optional |
 | `gitea-getGiteaUrl` | GET | `giteaId` (string) |
 
 ## github
@@ -397,6 +421,7 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `github-one` | GET | `githubId` (string) |
 | `github-getGithubRepositories` | GET | `githubId` (string) |
 | `github-getGithubBranches` | GET | `repo` (string), `owner` (string), `githubId`? |
+| `github-getGithubComposeFiles` | GET | `repo` (string), `owner` (string), `branch` (string), `githubId` (string) |
 | `github-githubProviders` | GET | None |
 | `github-testConnection` | POST | `githubId` (string) |
 | `github-update` | POST | `githubId` (string), `name` (string), `gitProviderId` (string), `githubAppName` (string) |
@@ -405,13 +430,13 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 
 | Tool | Method | Parameters |
 |------|--------|------------|
-| `gitlab-create` | POST | `authId` (string), `name` (string), `gitlabUrl` (string), +6 optional |
+| `gitlab-create` | POST | `authId` (string), `name` (string), `gitlabUrl` (string), +7 optional |
 | `gitlab-one` | GET | `gitlabId` (string) |
 | `gitlab-gitlabProviders` | GET | None |
 | `gitlab-getGitlabRepositories` | GET | `gitlabId` (string) |
-| `gitlab-getGitlabBranches` | GET | `owner` (string), `repo` (string), `id`?, `gitlabId`? |
+| `gitlab-getGitlabBranches` | GET | `owner` (string), `repo` (string), `id`?, `gitlabId`?, `gitlabPathNamespace`? |
 | `gitlab-testConnection` | POST | `gitlabId` (string), `groupName`? |
-| `gitlab-update` | POST | `name` (string), `gitlabId` (string), `gitlabUrl` (string), `gitProviderId` (string), +5 optional |
+| `gitlab-update` | POST | `name` (string), `gitlabId` (string), `gitlabUrl` (string), `gitProviderId` (string), +6 optional |
 
 ## gitProvider
 
@@ -426,14 +451,14 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 
 | Tool | Method | Parameters |
 |------|--------|------------|
-| `libsql-create` | POST | `name` (string), `appName` (string), `dockerImage` (string), `environmentId` (string), `description` (string | null), `databaseUser` (string), `databasePassword` (string), `sqldNode` ("primary" | "replica"), `sqldPrimaryUrl` (unknown | null), `enableNamespaces` (boolean), `serverId` (string | null) |
+| `libsql-create` | POST | `name` (string), `appName` (string), `dockerImage` (string), `environmentId` (string), `description` (string,null), `databaseUser` (string), `databasePassword` (string), `sqldNode` ("primary" | "replica"), `sqldPrimaryUrl` (string,null), `enableNamespaces` (boolean), `serverId` (string,null) |
 | `libsql-one` | GET | `libsqlId` (string) |
 | `libsql-start` | POST | `libsqlId` (string) |
 | `libsql-stop` | POST | `libsqlId` (string) |
 | `libsql-saveExternalPorts` | POST | `libsqlId` (string), `externalPort`?, `externalGRPCPort`?, `externalAdminPort`? |
 | `libsql-deploy` | POST | `libsqlId` (string) |
 | `libsql-changeStatus` | POST | `libsqlId` (string), `applicationStatus` ("idle" | "running" | "done" | "error") |
-| `libsql-remove` | POST | `libsqlId` (string) |
+| `libsql-remove` | POST | `libsqlId` (string), `panelOnly`? |
 | `libsql-reload` | POST | `libsqlId` (string), `appName` (string) |
 | `libsql-update` | POST | `libsqlId` (string), +34 optional |
 | `libsql-move` | POST | `libsqlId` (string), `targetEnvironmentId` (string) |
@@ -459,12 +484,12 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `mariadb-one` | GET | `mariadbId` (string) |
 | `mariadb-start` | POST | `mariadbId` (string) |
 | `mariadb-stop` | POST | `mariadbId` (string) |
-| `mariadb-saveExternalPort` | POST | `mariadbId` (string), `externalPort` (number | null) |
+| `mariadb-saveExternalPort` | POST | `mariadbId` (string), `externalPort` (number,null) |
 | `mariadb-deploy` | POST | `mariadbId` (string) |
 | `mariadb-changeStatus` | POST | `mariadbId` (string), `applicationStatus` ("idle" | "running" | "done" | "error") |
-| `mariadb-remove` | POST | `mariadbId` (string) |
+| `mariadb-remove` | POST | `mariadbId` (string), `panelOnly`? |
 | `mariadb-reload` | POST | `mariadbId` (string), `appName` (string) |
-| `mariadb-update` | POST | `mariadbId` (string), +33 optional |
+| `mariadb-update` | POST | `mariadbId` (string), +34 optional |
 | `mariadb-changePassword` | POST | `mariadbId` (string), `password` (string), `type`? |
 | `mariadb-move` | POST | `mariadbId` (string), `targetEnvironmentId` (string) |
 | `mariadb-rebuild` | POST | `mariadbId` (string) |
@@ -479,12 +504,12 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `mongo-one` | GET | `mongoId` (string) |
 | `mongo-start` | POST | `mongoId` (string) |
 | `mongo-stop` | POST | `mongoId` (string) |
-| `mongo-saveExternalPort` | POST | `mongoId` (string), `externalPort` (number | null) |
+| `mongo-saveExternalPort` | POST | `mongoId` (string), `externalPort` (number,null) |
 | `mongo-deploy` | POST | `mongoId` (string) |
 | `mongo-changeStatus` | POST | `mongoId` (string), `applicationStatus` ("idle" | "running" | "done" | "error") |
 | `mongo-reload` | POST | `mongoId` (string), `appName` (string) |
-| `mongo-remove` | POST | `mongoId` (string) |
-| `mongo-update` | POST | `mongoId` (string), +32 optional |
+| `mongo-remove` | POST | `mongoId` (string), `panelOnly`? |
+| `mongo-update` | POST | `mongoId` (string), +33 optional |
 | `mongo-changePassword` | POST | `mongoId` (string), `password` (string) |
 | `mongo-move` | POST | `mongoId` (string), `targetEnvironmentId` (string) |
 | `mongo-rebuild` | POST | `mongoId` (string) |
@@ -498,7 +523,8 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `mounts-create` | POST | `type` ("bind" | "volume" | "file"), `mountPath` (string), `serviceId` (string), +5 optional |
 | `mounts-remove` | POST | `mountId` (string) |
 | `mounts-one` | GET | `mountId` (string) |
-| `mounts-update` | POST | `mountId` (string), +15 optional |
+| `mounts-readFileContent` | GET | `mountId` (string) |
+| `mounts-update` | POST | `mountId` (string), +7 optional |
 | `mounts-allNamedByApplicationId` | GET | `applicationId` (string) |
 | `mounts-listByServiceId` | GET | `serviceType` (string), `serviceId` (string) |
 
@@ -510,12 +536,12 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `mysql-one` | GET | `mysqlId` (string) |
 | `mysql-start` | POST | `mysqlId` (string) |
 | `mysql-stop` | POST | `mysqlId` (string) |
-| `mysql-saveExternalPort` | POST | `mysqlId` (string), `externalPort` (number | null) |
+| `mysql-saveExternalPort` | POST | `mysqlId` (string), `externalPort` (number,null) |
 | `mysql-deploy` | POST | `mysqlId` (string) |
 | `mysql-changeStatus` | POST | `mysqlId` (string), `applicationStatus` ("idle" | "running" | "done" | "error") |
 | `mysql-reload` | POST | `mysqlId` (string), `appName` (string) |
-| `mysql-remove` | POST | `mysqlId` (string) |
-| `mysql-update` | POST | `mysqlId` (string), +33 optional |
+| `mysql-remove` | POST | `mysqlId` (string), `panelOnly`? |
+| `mysql-update` | POST | `mysqlId` (string), +34 optional |
 | `mysql-changePassword` | POST | `mysqlId` (string), `password` (string), `type`? |
 | `mysql-move` | POST | `mysqlId` (string), `targetEnvironmentId` (string) |
 | `mysql-rebuild` | POST | `mysqlId` (string) |
@@ -540,46 +566,46 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 
 | Tool | Method | Parameters |
 |------|--------|------------|
-| `notification-createSlack` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `webhookUrl` (string), `channel` (string) |
-| `notification-updateSlack` | POST | `notificationId` (string), `slackId` (string), +12 optional |
-| `notification-testSlackConnection` | POST | `webhookUrl` (string), `channel` (string) |
-| `notification-createTelegram` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `botToken` (string), `chatId` (string), `messageThreadId` (string) |
-| `notification-updateTelegram` | POST | `notificationId` (string), `telegramId` (string), +13 optional |
-| `notification-testTelegramConnection` | POST | `botToken` (string), `chatId` (string), `messageThreadId` (string) |
-| `notification-createDiscord` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `webhookUrl` (string), `decoration` (boolean) |
-| `notification-updateDiscord` | POST | `notificationId` (string), `discordId` (string), +12 optional |
-| `notification-testDiscordConnection` | POST | `webhookUrl` (string), `decoration`? |
-| `notification-createEmail` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `smtpServer` (string), `smtpPort` (number), `username` (string), `password` (string), `fromAddress` (string), `toAddresses` (string[]) |
-| `notification-updateEmail` | POST | `notificationId` (string), `emailId` (string), +16 optional |
-| `notification-testEmailConnection` | POST | `smtpServer` (string), `smtpPort` (number), `username` (string), `password` (string), `toAddresses` (string[]), `fromAddress` (string) |
-| `notification-createResend` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `apiKey` (string), `fromAddress` (string), `toAddresses` (string[]) |
-| `notification-updateResend` | POST | `notificationId` (string), `resendId` (string), +13 optional |
-| `notification-testResendConnection` | POST | `apiKey` (string), `fromAddress` (string), `toAddresses` (string[]) |
+| `notification-createSlack` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `webhookUrl` (string), `channel` (string), `dokployBackupErrorsOnly`? |
+| `notification-updateSlack` | POST | `notificationId` (string), `slackId` (string), +13 optional |
+| `notification-testSlackConnection` | POST | `webhookUrl` (string), `channel` (string), `notificationId`? |
+| `notification-createTelegram` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `botToken` (string), `chatId` (string), `messageThreadId` (string), `dokployBackupErrorsOnly`? |
+| `notification-updateTelegram` | POST | `notificationId` (string), `telegramId` (string), +14 optional |
+| `notification-testTelegramConnection` | POST | `botToken` (string), `chatId` (string), `messageThreadId` (string), `notificationId`? |
+| `notification-createDiscord` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `webhookUrl` (string), `decoration` (boolean), `dokployBackupErrorsOnly`? |
+| `notification-updateDiscord` | POST | `notificationId` (string), `discordId` (string), +13 optional |
+| `notification-testDiscordConnection` | POST | `webhookUrl` (string), `decoration`?, `notificationId`? |
+| `notification-createEmail` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `smtpServer` (string), `smtpPort` (number), `username` (string), `password` (string), `fromAddress` (string), `toAddresses` (string[]), `dokployBackupErrorsOnly`? |
+| `notification-updateEmail` | POST | `notificationId` (string), `emailId` (string), +17 optional |
+| `notification-testEmailConnection` | POST | `smtpServer` (string), `smtpPort` (number), `username` (string), `password` (string), `toAddresses` (string[]), `fromAddress` (string), `notificationId`? |
+| `notification-createResend` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `apiKey` (string), `fromAddress` (string), `toAddresses` (string[]), `dokployBackupErrorsOnly`? |
+| `notification-updateResend` | POST | `notificationId` (string), `resendId` (string), +14 optional |
+| `notification-testResendConnection` | POST | `apiKey` (string), `fromAddress` (string), `toAddresses` (string[]), `notificationId`? |
 | `notification-remove` | POST | `notificationId` (string) |
 | `notification-one` | GET | `notificationId` (string) |
 | `notification-all` | GET | None |
 | `notification-receiveNotification` | POST | `Type` ("Memory" | "CPU"), `Value` (number), `Threshold` (number), `Message` (string), `Timestamp` (string), `Token` (string), `ServerType`? |
-| `notification-createGotify` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `serverUrl` (string), `appToken` (string), `priority` (number), `decoration` (boolean) |
-| `notification-updateGotify` | POST | `notificationId` (string), `gotifyId` (string), +14 optional |
-| `notification-testGotifyConnection` | POST | `serverUrl` (string), `appToken` (string), `priority` (number), `decoration`? |
-| `notification-createNtfy` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `serverUrl` (string), `topic` (string), `accessToken` (string), `priority` (number) |
-| `notification-updateNtfy` | POST | `notificationId` (string), `ntfyId` (string), +14 optional |
-| `notification-testNtfyConnection` | POST | `serverUrl` (string), `topic` (string), `accessToken` (string), `priority` (number) |
-| `notification-createMattermost` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `webhookUrl` (string), `channel`?, `username`? |
-| `notification-updateMattermost` | POST | `notificationId` (string), `mattermostId` (string), +13 optional |
-| `notification-testMattermostConnection` | POST | `webhookUrl` (string), `channel`?, `username`? |
-| `notification-createCustom` | POST | `name` (string), `endpoint` (string), +9 optional |
-| `notification-updateCustom` | POST | `notificationId` (string), `customId` (string), +12 optional |
-| `notification-testCustomConnection` | POST | `endpoint` (string), `headers`? |
-| `notification-createLark` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `webhookUrl` (string) |
-| `notification-updateLark` | POST | `notificationId` (string), `larkId` (string), +11 optional |
-| `notification-testLarkConnection` | POST | `webhookUrl` (string) |
-| `notification-createTeams` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `webhookUrl` (string) |
-| `notification-updateTeams` | POST | `notificationId` (string), `teamsId` (string), +11 optional |
-| `notification-testTeamsConnection` | POST | `webhookUrl` (string) |
-| `notification-createPushover` | POST | `name` (string), `userKey` (string), `apiToken` (string), +11 optional |
-| `notification-updatePushover` | POST | `notificationId` (string), `pushoverId` (string), +15 optional |
-| `notification-testPushoverConnection` | POST | `userKey` (string), `apiToken` (string), `priority` (number), `retry`?, `expire`? |
+| `notification-createGotify` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `serverUrl` (string), `appToken` (string), `priority` (number), `decoration` (boolean), `dokployBackupErrorsOnly`? |
+| `notification-updateGotify` | POST | `notificationId` (string), `gotifyId` (string), +15 optional |
+| `notification-testGotifyConnection` | POST | `serverUrl` (string), `appToken` (string), `priority` (number), `decoration`?, `notificationId`? |
+| `notification-createNtfy` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `serverUrl` (string), `topic` (string), `accessToken` (string), `priority` (number), `dokployBackupErrorsOnly`? |
+| `notification-updateNtfy` | POST | `notificationId` (string), `ntfyId` (string), +15 optional |
+| `notification-testNtfyConnection` | POST | `serverUrl` (string), `topic` (string), `accessToken` (string), `priority` (number), `notificationId`? |
+| `notification-createMattermost` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `webhookUrl` (string), `channel`?, `username`?, `dokployBackupErrorsOnly`? |
+| `notification-updateMattermost` | POST | `notificationId` (string), `mattermostId` (string), +14 optional |
+| `notification-testMattermostConnection` | POST | `webhookUrl` (string), `channel`?, `username`?, `notificationId`? |
+| `notification-createCustom` | POST | `name` (string), `endpoint` (string), +10 optional |
+| `notification-updateCustom` | POST | `notificationId` (string), `customId` (string), +13 optional |
+| `notification-testCustomConnection` | POST | `endpoint` (string), `headers`?, `notificationId`? |
+| `notification-createLark` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `webhookUrl` (string), `dokployBackupErrorsOnly`? |
+| `notification-updateLark` | POST | `notificationId` (string), `larkId` (string), +12 optional |
+| `notification-testLarkConnection` | POST | `webhookUrl` (string), `notificationId`? |
+| `notification-createTeams` | POST | `appBuildError` (boolean), `databaseBackup` (boolean), `dokployBackup` (boolean), `volumeBackup` (boolean), `dokployRestart` (boolean), `name` (string), `appDeploy` (boolean), `dockerCleanup` (boolean), `serverThreshold` (boolean), `webhookUrl` (string), `dokployBackupErrorsOnly`? |
+| `notification-updateTeams` | POST | `notificationId` (string), `teamsId` (string), +12 optional |
+| `notification-testTeamsConnection` | POST | `webhookUrl` (string), `notificationId`? |
+| `notification-createPushover` | POST | `name` (string), `userKey` (string), `apiToken` (string), +12 optional |
+| `notification-updatePushover` | POST | `notificationId` (string), `pushoverId` (string), +16 optional |
+| `notification-testPushoverConnection` | POST | `userKey` (string), `apiToken` (string), `priority` (number), `notificationId`?, `retry`?, `expire`? |
 | `notification-getEmailProviders` | GET | None |
 
 ## organization
@@ -640,12 +666,12 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `postgres-one` | GET | `postgresId` (string) |
 | `postgres-start` | POST | `postgresId` (string) |
 | `postgres-stop` | POST | `postgresId` (string) |
-| `postgres-saveExternalPort` | POST | `postgresId` (string), `externalPort` (number | null) |
+| `postgres-saveExternalPort` | POST | `postgresId` (string), `externalPort` (number,null) |
 | `postgres-deploy` | POST | `postgresId` (string) |
 | `postgres-changeStatus` | POST | `postgresId` (string), `applicationStatus` ("idle" | "running" | "done" | "error") |
-| `postgres-remove` | POST | `postgresId` (string) |
+| `postgres-remove` | POST | `postgresId` (string), `panelOnly`? |
 | `postgres-reload` | POST | `postgresId` (string), `appName` (string) |
-| `postgres-update` | POST | `postgresId` (string), +32 optional |
+| `postgres-update` | POST | `postgresId` (string), +33 optional |
 | `postgres-changePassword` | POST | `postgresId` (string), `password` (string) |
 | `postgres-move` | POST | `postgresId` (string), `targetEnvironmentId` (string) |
 | `postgres-rebuild` | POST | `postgresId` (string) |
@@ -668,13 +694,15 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `project-create` | POST | `name` (string), `description`?, `env`? |
 | `project-one` | GET | `projectId` (string) |
 | `project-all` | GET | None |
+| `project-reassign` | POST | `userId` (string), `projectIds` (string[]), `environmentIds` (string[]), `services` (object[]) |
 | `project-allForPermissions` | GET | None |
 | `project-homeStats` | GET | None |
 | `project-onboardingStatus` | GET | None |
+| `project-saveOnboardingStep` | POST | `step` (string) |
 | `project-completeOnboarding` | POST | None |
 | `project-search` | GET | +5 optional |
 | `project-remove` | POST | `projectId` (string) |
-| `project-update` | POST | `projectId` (string), +5 optional |
+| `project-update` | POST | `projectId` (string), `name`?, `description`?, `env`? |
 | `project-duplicate` | POST | `sourceEnvironmentId` (string), `name` (string), +4 optional |
 
 ## redirects
@@ -695,11 +723,11 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `redis-start` | POST | `redisId` (string) |
 | `redis-reload` | POST | `redisId` (string), `appName` (string) |
 | `redis-stop` | POST | `redisId` (string) |
-| `redis-saveExternalPort` | POST | `redisId` (string), `externalPort` (number | null) |
+| `redis-saveExternalPort` | POST | `redisId` (string), `externalPort` (number,null) |
 | `redis-deploy` | POST | `redisId` (string) |
 | `redis-changeStatus` | POST | `redisId` (string), `applicationStatus` ("idle" | "running" | "done" | "error") |
-| `redis-remove` | POST | `redisId` (string) |
-| `redis-update` | POST | `redisId` (string), +30 optional |
+| `redis-remove` | POST | `redisId` (string), `panelOnly`? |
+| `redis-update` | POST | `redisId` (string), +31 optional |
 | `redis-changePassword` | POST | `redisId` (string), `password` (string) |
 | `redis-move` | POST | `redisId` (string), `targetEnvironmentId` (string) |
 | `redis-rebuild` | POST | `redisId` (string) |
@@ -710,9 +738,9 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 
 | Tool | Method | Parameters |
 |------|--------|------------|
-| `registry-create` | POST | `registryName` (string), `username` (string), `password` (string), `registryUrl` (string), `registryType` ("cloud"), `imagePrefix` (string | null), `serverId`? |
+| `registry-create` | POST | `registryName` (string), `username` (string), `password` (string), `registryUrl` (string), `registryType` ("cloud"), `imagePrefix` (string,null), `serverId`? |
 | `registry-remove` | POST | `registryId` (string) |
-| `registry-update` | POST | `registryId` (string), +9 optional |
+| `registry-update` | POST | `registryId` (string), +7 optional |
 | `registry-all` | GET | None |
 | `registry-one` | GET | `registryId` (string) |
 | `registry-testRegistry` | POST | `username` (string), `password` (string), `registryUrl` (string), `registryType` ("cloud"), `registryName`?, `imagePrefix`?, `serverId`? |
@@ -725,16 +753,41 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `rollback-delete` | POST | `rollbackId` (string) |
 | `rollback-rollback` | POST | `rollbackId` (string) |
 
+## sandbox
+
+| Tool | Method | Parameters |
+|------|--------|------------|
+| `sandbox-templates` | GET | None |
+| `sandbox-create` | POST | +13 optional |
+| `sandbox-one` | GET | `sandboxId` (string) |
+| `sandbox-list` | GET | `serverId`? |
+| `sandbox-exec` | POST | `sandboxId` (string), `cmd` (string), `cwd`?, `env`?, `timeoutMs`? |
+| `sandbox-writeFile` | POST | `sandboxId` (string), `path` (string), `content` (string), `encoding`?, `mode`? |
+| `sandbox-readFile` | GET | `sandboxId` (string), `path` (string), `encoding`? |
+| `sandbox-listFiles` | GET | `sandboxId` (string), `path`? |
+| `sandbox-setTimeout` | POST | `sandboxId` (string), `timeoutMs` (integer) |
+| `sandbox-kill` | POST | `sandboxId` (string) |
+| `sandbox-remove` | POST | `sandboxId` (string) |
+
 ## schedule
 
 | Tool | Method | Parameters |
 |------|--------|------------|
-| `schedule-create` | POST | `name` (string), `cronExpression` (string), `command` (string), +14 optional |
-| `schedule-update` | POST | `scheduleId` (string), `name` (string), `cronExpression` (string), `command` (string), +13 optional |
+| `schedule-create` | POST | `name` (string), `cronExpression` (string), `command` (string), +12 optional |
+| `schedule-update` | POST | `scheduleId` (string), `name` (string), `cronExpression` (string), `command` (string), +11 optional |
 | `schedule-delete` | POST | `scheduleId` (string) |
 | `schedule-list` | GET | `id` (string), `scheduleType` ("application" | "compose" | "server" | "dokploy-server") |
 | `schedule-one` | GET | `scheduleId` (string) |
 | `schedule-runManually` | POST | `scheduleId` (string) |
+
+## scim
+
+| Tool | Method | Parameters |
+|------|--------|------------|
+| `scim-listConnections` | GET | None |
+| `scim-revokeCredential` | POST | `connectionId` (string), `credentialId` (string) |
+| `scim-decommissionConnection` | POST | `connectionId` (string) |
+| `scim-events` | GET | `connectionId` (string) |
 
 ## security
 
@@ -749,7 +802,10 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 
 | Tool | Method | Parameters |
 |------|--------|------------|
-| `server-create` | POST | `name` (string), `description` (string | null), `ipAddress` (string), `port` (number), `username` (string), `sshKeyId` (string | null), `serverType` ("deploy" | "build"), `enableDockerCleanup`? |
+| `server-create` | POST | `name` (string), `description` (string,null), `ipAddress` (string), `port` (integer), `username` (string), `sshKeyId` (string,null), `serverType` ("deploy" | "build"), `enableDockerCleanup`? |
+| `server-connectStatus` | GET | `sshKeyId` (string) |
+| `server-connectFailure` | GET | None |
+| `server-setupLog` | GET | `serverId` (string) |
 | `server-one` | GET | `serverId` (string) |
 | `server-getDefaultCommand` | GET | `serverId` (string) |
 | `server-getServices` | GET | `serverId` (string) |
@@ -761,22 +817,48 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `server-setup` | POST | `serverId` (string) |
 | `server-validate` | GET | `serverId` (string) |
 | `server-security` | GET | `serverId` (string) |
+| `server-components` | GET | `serverId` (string) |
 | `server-setupMonitoring` | POST | `serverId` (string), `metricsConfig` (object) |
 | `server-remove` | POST | `serverId` (string) |
-| `server-update` | POST | `name` (string), `description` (string | null), `serverId` (string), `ipAddress` (string), `port` (number), `username` (string), `sshKeyId` (string | null), `serverType` ("deploy" | "build"), `enableDockerCleanup`?, `command`? |
+| `server-update` | POST | `name` (string), `description` (string,null), `serverId` (string), `ipAddress` (string), `port` (integer), `username` (string), `sshKeyId` (string,null), `serverType` ("deploy" | "build"), `enableDockerCleanup`?, `command`? |
 | `server-updateBuildsConcurrency` | POST | `serverId` (string), `buildsConcurrency` (integer) |
+| `server-updateBuildTimeout` | POST | `serverId` (string), `buildTimeoutMinutes` (integer) |
 | `server-publicIp` | GET | None |
 | `server-getServerTime` | GET | None |
-| `server-getServerMetrics` | GET | `url` (string), `token` (string), `dataPoints` (string) |
+| `server-getServerMetrics` | GET | `dataPoints` (string), `serverId`? |
+| `server-getContainerResourceStats` | GET | None |
+| `server-getContainerProcesses` | GET | `containerId` (string) |
+
+## serverSecurity
+
+| Tool | Method | Parameters |
+|------|--------|------------|
+| `serverSecurity-fail2banStatus` | GET | `serverId` (string) |
+| `serverSecurity-configureFail2ban` | POST | `serverId` (string), `bantime` (number | integer), `findtime` (integer), `maxretry` (integer), `ignoreip` (string | string | string | string[]) |
+| `serverSecurity-setFail2banEnabled` | POST | `serverId` (string), `enabled` (boolean) |
+| `serverSecurity-banIp` | POST | `serverId` (string), `ip` (string | string) |
+| `serverSecurity-unbanIp` | POST | `serverId` (string), `jail` (string), `ip` (string | string) |
+| `serverSecurity-exposedPorts` | GET | `serverId` (string) |
+| `serverSecurity-sshSecurity` | GET | `serverId` (string) |
+| `serverSecurity-updateSshSettings` | POST | `serverId` (string), `passwordAuthentication` (boolean), `permitRootLogin` ("yes" | "prohibit-password" | "no"), `maxAuthTries` (integer) |
+| `serverSecurity-removeAuthorizedKey` | POST | `serverId` (string), `fingerprint` (string) |
+| `serverSecurity-pendingUpdates` | GET | `serverId` (string) |
+| `serverSecurity-disconnectSession` | POST | `serverId` (string), `terminal` (string), `banIp`? |
+| `serverSecurity-activity` | GET | `serverId` (string) |
 
 ## settings
 
 | Tool | Method | Parameters |
 |------|--------|------------|
 | `settings-getWebServerSettings` | GET | None |
+| `settings-getStartupStatus` | GET | None |
 | `settings-reloadServer` | POST | None |
 | `settings-cleanAllDeploymentQueue` | POST | None |
 | `settings-reloadTraefik` | POST | `serverId`? |
+| `settings-hostStack` | GET | None |
+| `settings-hostDockerUpgrade` | GET | None |
+| `settings-certificateConflicts` | GET | `serverId`? |
+| `settings-fixCertificateConflicts` | POST | `hosts` (string[]), `serverId`? |
 | `settings-toggleDashboard` | POST | `enableDashboard`?, `serverId`? |
 | `settings-cleanUnusedImages` | POST | `serverId`? |
 | `settings-cleanUnusedVolumes` | POST | `serverId`? |
@@ -785,13 +867,15 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `settings-cleanDockerPrune` | POST | `serverId`? |
 | `settings-cleanAll` | POST | `serverId`? |
 | `settings-cleanMonitoring` | POST | None |
-| `settings-getDockerDiskUsage` | GET | None |
+| `settings-getDockerDiskUsage` | GET | `detailLimit`? |
+| `settings-getDiskUsageHistory` | GET | `period` ("1d" | "3d" | "7d" | "30d"), `utcOffsetMinutes`? |
 | `settings-saveSSHPrivateKey` | POST | `sshPrivateKey` (string) |
 | `settings-assignDomainServer` | POST | `host` (string), `certificateType` ("letsencrypt" | "none" | "custom"), `letsEncryptEmail`?, `https`? |
 | `settings-cleanSSHPrivateKey` | POST | None |
 | `settings-updateDockerCleanup` | POST | `enableDockerCleanup` (boolean), `serverId`? |
 | `settings-updateRemoteServersOnly` | POST | `remoteServersOnly` (boolean) |
 | `settings-updateBuildsConcurrency` | POST | `buildsConcurrency` (integer) |
+| `settings-updateBuildTimeout` | POST | `buildTimeoutMinutes` (integer) |
 | `settings-updateEnforceSSO` | POST | `enforceSSO` (boolean) |
 | `settings-readTraefikConfig` | GET | None |
 | `settings-updateTraefikConfig` | POST | `traefikConfig` (string) |
@@ -800,9 +884,15 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `settings-readMiddlewareTraefikConfig` | GET | None |
 | `settings-updateMiddlewareTraefikConfig` | POST | `traefikConfig` (string) |
 | `settings-getUpdateData` | POST | None |
-| `settings-updateServer` | POST | None |
+| `settings-updateServer` | POST | `keepImages` (integer | null) |
+| `settings-getServerUpdateStatus` | GET | None |
+| `settings-getUpdateDiskSpace` | GET | None |
+| `settings-freeUpdateDiskSpace` | POST | `buildCache` (boolean) |
 | `settings-getDokployVersion` | GET | None |
+| `settings-getDokployVersionData` | GET | None |
 | `settings-getReleaseTag` | GET | None |
+| `settings-getDokployImageKeepCount` | GET | None |
+| `settings-getDokployImages` | GET | None |
 | `settings-readDirectories` | GET | `serverId`? |
 | `settings-updateTraefikFile` | POST | `path` (string), `traefikConfig` (string), `serverId`? |
 | `settings-readTraefikFile` | GET | `path` (string), `serverId`? |
@@ -810,10 +900,13 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `settings-updateServerIp` | POST | `serverIp` (string) |
 | `settings-getOpenApiDocument` | GET | None |
 | `settings-readTraefikEnv` | GET | `serverId`? |
+| `settings-getPanelPortStatus` | GET | None |
+| `settings-togglePanelPort` | POST | `enable` (boolean) |
 | `settings-haveTraefikDashboardPortEnabled` | GET | `serverId`? |
 | `settings-haveActivateRequests` | GET | None |
 | `settings-toggleRequests` | POST | `enable` (boolean) |
 | `settings-isCloud` | GET | None |
+| `settings-getPostHogConfig` | GET | None |
 | `settings-isUserSubscribed` | GET | None |
 | `settings-health` | GET | None |
 | `settings-checkInfrastructureHealth` | GET | None |
@@ -821,7 +914,9 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `settings-checkGPUStatus` | GET | `serverId`? |
 | `settings-updateTraefikPorts` | POST | `additionalPorts` (object[]), `serverId`? |
 | `settings-getTraefikPorts` | GET | `serverId`? |
-| `settings-updateLogCleanup` | POST | `cronExpression` (string | null) |
+| `settings-getTraefikOverview` | GET | `serverId`? |
+| `settings-updateTraefik` | POST | `serverId`? |
+| `settings-updateLogCleanup` | POST | `cronExpression` (string,null) |
 | `settings-getLogCleanupStatus` | GET | None |
 | `settings-getDokployCloudIps` | GET | None |
 
@@ -859,9 +954,8 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 |------|--------|------------|
 | `stripe-getCurrentPlan` | GET | None |
 | `stripe-getBillingStatus` | GET | None |
-| `stripe-startFreeTrial` | POST | `tier` ("hobby" | "startup") |
 | `stripe-getProducts` | GET | None |
-| `stripe-createCheckoutSession` | POST | `tier` ("legacy" | "hobby" | "startup"), `productId` (string), `serverQuantity` (number), `isAnnual` (boolean) |
+| `stripe-createCheckoutSession` | POST | `tier` ("legacy" | "hobby" | "startup"), `productId` (string), `serverQuantity` (number), `isAnnual` (boolean), `fromOnboarding`? |
 | `stripe-createCustomerPortalSession` | POST | None |
 | `stripe-upgradeSubscription` | POST | `tier` ("hobby" | "startup"), `serverQuantity` (number), `isAnnual` (boolean) |
 | `stripe-canCreateMoreServers` | GET | None |
@@ -890,6 +984,22 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `tag-removeFromProject` | POST | `projectId` (string), `tagId` (string) |
 | `tag-bulkAssign` | POST | `projectId` (string), `tagIds` (string[]) |
 
+## telemetryProvider
+
+| Tool | Method | Parameters |
+|------|--------|------------|
+| `telemetryProvider-create` | POST | `name` (string), `providerType` ("loki" | "datadog" | "betterstack" | "elasticsearch" | "splunk_hec" | "aws_cloudwatch" | "prometheus_remote_write" | "new_relic" | "influxdb"), `signals` ("logs" | "metrics"[]), +5 optional |
+| `telemetryProvider-update` | POST | `telemetryProviderId` (string), +8 optional |
+| `telemetryProvider-remove` | POST | `telemetryProviderId` (string) |
+| `telemetryProvider-all` | GET | None |
+| `telemetryProvider-one` | GET | `telemetryProviderId` (string) |
+| `telemetryProvider-testConnection` | POST | `providerType` ("loki" | "datadog" | "betterstack" | "elasticsearch" | "splunk_hec" | "aws_cloudwatch" | "prometheus_remote_write" | "new_relic" | "influxdb"), `signals` ("logs" | "metrics"[]), +6 optional |
+| `telemetryProvider-testConnectionById` | POST | `telemetryProviderId` (string), `signals`? |
+| `telemetryProvider-serverStatus` | GET | None |
+| `telemetryProvider-deployOnServer` | POST | `providerIds` (string[]), `serverId`? |
+| `telemetryProvider-removeOnServer` | POST | `serverId`? |
+| `telemetryProvider-availableTypes` | GET | None |
+
 ## user
 
 | Tool | Method | Parameters |
@@ -903,15 +1013,16 @@ Tools that need a whole env text (`*-saveEnvironment`, `settings-writeTraefikEnv
 | `user-haveRootAccess` | GET | None |
 | `user-getBackups` | GET | None |
 | `user-getServerMetrics` | GET | None |
-| `user-update` | POST | +25 optional |
+| `user-update` | POST | +7 optional |
 | `user-listSessions` | GET | None |
 | `user-revokeSession` | POST | `sessionId` (string) |
 | `user-getUserByToken` | GET | `token` (string) |
 | `user-getMetricsToken` | GET | None |
 | `user-remove` | POST | `userId` (string) |
+| `user-hasPassword` | GET | None |
 | `user-assignPermissions` | POST | `id` (string), `accessedProjects` (string[]), `accessedEnvironments` (string[]), `accessedServices` (string[]), `accessedGitProviders` (string[]), `accessedServers` (string[]), `canCreateProjects` (boolean), `canCreateServices` (boolean), `canDeleteProjects` (boolean), `canDeleteServices` (boolean), `canAccessToDocker` (boolean), `canAccessToTraefikFiles` (boolean), `canAccessToAPI` (boolean), `canAccessToSSHKeys` (boolean), `canAccessToGitProviders` (boolean), `canDeleteEnvironments` (boolean), `canCreateEnvironments` (boolean) |
 | `user-getInvitations` | GET | None |
-| `user-getContainerMetrics` | GET | `url` (string), `token` (string), `appName` (string), `dataPoints` (string) |
+| `user-getContainerMetrics` | GET | `appName` (string), `dataPoints` (string), `serverId`? |
 | `user-generateToken` | POST | None |
 | `user-deleteApiKey` | POST | `apiKeyId` (string) |
 | `user-createApiKey` | POST | `name` (string), `metadata` (object), +8 optional |
