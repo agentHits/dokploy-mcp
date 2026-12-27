@@ -575,7 +575,6 @@ describe("MCP server tools/list", () => {
           {
             serverId: "server_1",
             name: "remote",
-            description: "",
             ipAddress: "203.0.113.7",
             port: 22,
             username: "root",
@@ -1497,18 +1496,12 @@ describe("MCP server tools/list", () => {
   });
 
   it("rejects redacted text written back through any tool at any depth", async () => {
-    const monitoring = (token: string, include: string[]) => ({
-      metricsConfig: {
-        server: {
-          refreshRate: 5,
-          port: 4500,
-          token,
-          urlCallback: "https://panel.example.test/callback",
-          retentionDays: 7,
-          cronJob: "0 0 * * *",
-          thresholds: { cpu: 0, memory: 0 },
-        },
-        containers: { refreshRate: 5, services: { include } },
+    const monitoring = (token: string) => ({
+      agentConfig: {
+        token,
+        interval: 30,
+        retentionDays: 7,
+        thresholds: { cpu: 0, memory: 0 },
       },
     });
 
@@ -1516,8 +1509,14 @@ describe("MCP server tools/list", () => {
       const cases: Array<[string, Record<string, unknown>]> = [
         ["compose-update", { composeId: "compose_1", composeFile: `a: ${placeholder}\n` }],
         ["application-update", { applicationId: "app_1", description: `x ${placeholder} y` }],
-        ["admin-setupMonitoring", monitoring(placeholder, [])],
-        ["admin-setupMonitoring", monitoring("fixture-token", ["web", `x${placeholder}`])],
+        ["admin-setupMonitoring", monitoring(placeholder)],
+        [
+          "gitProvider-updateRepositoryExclusions",
+          {
+            gitProviderId: "gp_1",
+            excludedRepositories: [{ id: "1", name: `x${placeholder}` }],
+          },
+        ],
         ["application-one", { applicationId: placeholder }],
         [
           "docker-writeContainerFile",
@@ -2804,6 +2803,73 @@ describe("MCP server tools/list", () => {
       expect(resultText(result)).not.toContain(SECRET);
       expect(logs).not.toContain(SECRET);
     }
+  });
+
+  it("requires personalAccessToken for azureDevops-update and existing azureDevops-testConnection", async () => {
+    const updateBase = {
+      azureDevopsId: "ado_1",
+      name: "ado",
+      organizationUrl: "https://dev.azure.com/example",
+    };
+    const testBase = {
+      azureDevopsId: "ado_1",
+      organizationUrl: "https://dev.azure.com/example",
+    };
+
+    for (const [tool, args] of [
+      ["azureDevops-update", updateBase],
+      ["azureDevops-update", { ...updateBase, personalAccessToken: "" }],
+      ["azureDevops-update", { ...updateBase, personalAccessToken: "   " }],
+      ["azureDevops-testConnection", testBase],
+      ["azureDevops-testConnection", { ...testBase, personalAccessToken: "" }],
+      ["azureDevops-testConnection", { ...testBase, personalAccessToken: "   " }],
+    ] as const) {
+      mock.clearAllMocks();
+      const { result, logs } = await callToolCapturingLogs(tool, args);
+      const text = resultText(result);
+
+      expect(result.isError, tool).toBe(true);
+      expect(text).toContain(`Invalid input for ${tool}`);
+      expect(text).toContain(
+        "personalAccessToken is required when updating Azure DevOps settings or testing an existing connection",
+      );
+      expect(apiClient.post).not.toHaveBeenCalled();
+      expect(logs).toBe("");
+    }
+
+    mock.clearAllMocks();
+    mocked(apiClient.post).mockResolvedValueOnce({ data: true });
+    const validUpdate = await callToolCapturingLogs("azureDevops-update", {
+      ...updateBase,
+      personalAccessToken: "pat-fixture-value",
+    });
+    expect(validUpdate.result.isError).not.toBe(true);
+    expect(apiClient.post).toHaveBeenCalledWith("/azureDevops.update", {
+      ...updateBase,
+      personalAccessToken: "pat-fixture-value",
+    });
+
+    mock.clearAllMocks();
+    mocked(apiClient.post).mockResolvedValueOnce({ data: "Found 1 repositories" });
+    const validTestExisting = await callToolCapturingLogs("azureDevops-testConnection", {
+      ...testBase,
+      personalAccessToken: "pat-fixture-value",
+    });
+    expect(validTestExisting.result.isError).not.toBe(true);
+    expect(apiClient.post).toHaveBeenCalledWith("/azureDevops.testConnection", {
+      ...testBase,
+      personalAccessToken: "pat-fixture-value",
+    });
+
+    mock.clearAllMocks();
+    mocked(apiClient.post).mockResolvedValueOnce({ data: "Found 0 repositories" });
+    const validTestNew = await callToolCapturingLogs("azureDevops-testConnection", {
+      organizationUrl: "https://dev.azure.com/example",
+    });
+    expect(validTestNew.result.isError).not.toBe(true);
+    expect(apiClient.post).toHaveBeenCalledWith("/azureDevops.testConnection", {
+      organizationUrl: "https://dev.azure.com/example",
+    });
   });
 });
 
