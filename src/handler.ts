@@ -93,6 +93,26 @@ function redactedLayoutComment(tool: ToolDefinition): FormattedResponse {
   );
 }
 
+function missingAzureDevopsToken(tool: ToolDefinition): FormattedResponse {
+  return ResponseFormatter.error(
+    `Invalid input for ${tool.name}`,
+    "personalAccessToken is required when updating Azure DevOps settings or testing an existing connection",
+  );
+}
+
+function requiresAzureDevopsToken(tool: ToolDefinition, input: Record<string, unknown>): boolean {
+  const hasToken =
+    typeof input.personalAccessToken === "string" && input.personalAccessToken.trim().length > 0;
+  if (tool.name === "azureDevops-update") {
+    return !hasToken;
+  }
+  if (tool.name === "azureDevops-testConnection") {
+    const hasExistingId = typeof input.azureDevopsId === "string" && input.azureDevopsId.length > 0;
+    return hasExistingId && !hasToken;
+  }
+  return false;
+}
+
 function fullEnvWriteBlocked(tool: ToolDefinition): FormattedResponse {
   return ResponseFormatter.error(
     `${tool.name} cannot write env fields`,
@@ -381,6 +401,8 @@ export function createHandler(tool: ToolDefinition) {
       input = checked.input;
     } else if (findFullEnvField(rawInput) !== undefined) {
       return fullEnvWriteBlocked(tool);
+    } else if (requiresAzureDevopsToken(tool, rawInput)) {
+      return missingAzureDevopsToken(tool);
     } else if (tool.execution) {
       const parsedInput = tool.schema.safeParse(rawInput);
       if (!parsedInput.success || !isRecord(parsedInput.data)) {

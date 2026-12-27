@@ -69,13 +69,15 @@ const PERSON_ONLY_PATHS = [
   /^\/cloudServer\./,
   /^\/compose\.loadComposeVariables$/,
   /^\/domainOverview\.exportCertificate$/,
-  /^\/organization\.updateSensitiveActionVerification$/,
+  /^\/mcp\.(revokeConnection|updateSettings)$/,
+  /^\/organization\.update(SensitiveActionVerification|SignInRequirement)$/,
   /^\/ownershipTransfer\./,
   /^\/projectExportImport\./,
   /^\/scim\.(createConnection|rotateCredential)$/,
   /^\/sensitiveAction\./,
   /^\/server\.generateConnectCommand$/,
-  /^\/user\.(deleteAccount|deleteAccountByEmail|requestAccountDeletionCode)$/,
+  /^\/settings\.updateS3EnvAuth$/,
+  /^\/user\.(deleteAccount|deleteAccountByEmail|listImpersonatableUsers|requestAccountDeletionCode)$/,
   // Written by hand in src/envTools.ts, with checks a generated tool lacks.
   /^\/env\./,
 ];
@@ -207,7 +209,10 @@ function adaptInputSchema<T>(schema: T): T {
   const record: Record<string, unknown> = Object.fromEntries(
     Object.entries(schema).map(([key, value]) => [key, adaptInputSchema(value)]),
   );
-  if (record.type === "array" && record.maxItems === undefined) {
+  if (
+    record.type === "array" &&
+    (typeof record.maxItems !== "number" || record.maxItems > MAX_INPUT_ARRAY_ITEMS)
+  ) {
     record.maxItems = MAX_INPUT_ARRAY_ITEMS;
   }
   // json-schema-to-zod writes these formats as .ip(), which Zod 4 does not have.

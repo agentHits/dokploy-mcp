@@ -77,10 +77,15 @@ describe("generated tools", () => {
       "backup-getDownloadUrl",
       "backup-stageRestoreKey",
       "compose-loadComposeVariables",
+      "mcp-revokeConnection",
+      "mcp-updateSettings",
       "organization-updateSensitiveActionVerification",
+      "organization-updateSignInRequirement",
       "scim-createConnection",
       "scim-rotateCredential",
       "server-generateConnectCommand",
+      "settings-updateS3EnvAuth",
+      "user-listImpersonatableUsers",
       "user-requestAccountDeletionCode",
     ]) {
       expect(names).not.toContain(name);

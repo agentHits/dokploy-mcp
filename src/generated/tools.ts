@@ -12,10 +12,22 @@ export const generatedTools: ToolDefinition[] = [
     tag: "admin",
     method: "POST",
     path: "/admin.setupMonitoring",
-    schema: z.object({ "metricsConfig": z.object({ "server": z.object({ "refreshRate": z.number().gte(2), "port": z.number().gte(1), "token": z.string(), "urlCallback": z.string().url(), "retentionDays": z.number().gte(1), "cronJob": z.string().min(1), "thresholds": z.object({ "cpu": z.number().gte(0), "memory": z.number().gte(0) }) }), "containers": z.object({ "refreshRate": z.number().gte(2), "services": z.object({ "include": z.array(z.string()).max(1000).optional(), "exclude": z.array(z.string()).max(1000).optional() }) }) }) }),
+    schema: z.object({ "agentConfig": z.object({ "token": z.string().min(1), "interval": z.number().int().gte(10).lte(9007199254740991), "retentionDays": z.number().int().gte(1).lte(9007199254740991), "thresholds": z.object({ "cpu": z.number().gte(0).lte(100), "memory": z.number().gte(0).lte(100) }) }).optional() }),
     annotations: {
       title: "Admin SetupMonitoring",
       ...{"openWorldHint":true},
+    },
+  },
+  {
+    name: "admin-getAgentSettings",
+    description: "GET /admin.getAgentSettings",
+    tag: "admin",
+    method: "GET",
+    path: "/admin.getAgentSettings",
+    schema: z.object({}),
+    annotations: {
+      title: "Admin GetAgentSettings",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
     },
   },
   {
@@ -24,7 +36,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "application",
     method: "POST",
     path: "/application.create",
-    schema: z.object({ "name": z.string().min(1), "appName": z.string().regex(new RegExp("^[a-zA-Z0-9._-]+$")).min(1).max(63).optional(), "description": z.union([z.string(), z.null()]).optional(), "environmentId": z.string(), "serverId": z.union([z.string(), z.null()]).optional(), "sourceType": z.enum(["github","docker","git","gitlab","bitbucket","gitea","drop"]).optional() }),
+    schema: z.object({ "name": z.string().min(1), "appName": z.string().regex(new RegExp("^[a-zA-Z0-9._-]+$")).min(1).max(63).optional(), "description": z.union([z.string(), z.null()]).optional(), "environmentId": z.string(), "serverId": z.union([z.string(), z.null()]).optional(), "sourceType": z.enum(["github","docker","git","gitlab","bitbucket","gitea","azure-devops","drop"]).optional() }),
     annotations: {
       title: "Application Create",
       ...{"openWorldHint":true},
@@ -211,6 +223,18 @@ export const generatedTools: ToolDefinition[] = [
     },
   },
   {
+    name: "application-saveAzureDevopsProvider",
+    description: "POST /application.saveAzureDevopsProvider",
+    tag: "application",
+    method: "POST",
+    path: "/application.saveAzureDevopsProvider",
+    schema: z.object({ "applicationId": z.string(), "azureDevopsBuildPath": z.union([z.string(), z.null()]), "azureDevopsProject": z.union([z.string(), z.null()]), "azureDevopsRepository": z.union([z.string(), z.null()]), "azureDevopsId": z.union([z.string(), z.null()]), "azureDevopsBranch": z.string().regex(new RegExp("^[a-zA-Z0-9._\\-/#]+$")).min(1), "enableSubmodules": z.boolean().optional() }),
+    annotations: {
+      title: "Application SaveAzureDevopsProvider",
+      ...{"openWorldHint":true},
+    },
+  },
+  {
     name: "application-saveDockerProvider",
     description: "POST /application.saveDockerProvider",
     tag: "application",
@@ -264,7 +288,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "application",
     method: "POST",
     path: "/application.update",
-    schema: z.object({ "applicationId": z.string().min(1), "name": z.string().min(1).optional(), "appName": z.string().regex(new RegExp("^[a-zA-Z0-9._-]+$")).min(1).max(63).optional(), "description": z.union([z.string(), z.null()]).optional(), "env": z.union([z.string(), z.null()]).optional(), "previewEnv": z.union([z.string(), z.null()]).optional(), "watchPaths": z.union([z.array(z.string().max(256)).max(64), z.null()]).optional(), "previewBuildArgs": z.union([z.string(), z.null()]).optional(), "previewBuildSecrets": z.union([z.string(), z.null()]).optional(), "previewLabels": z.union([z.array(z.string()).max(1000), z.null()]).optional(), "previewWildcard": z.union([z.string(), z.null()]).optional(), "previewPort": z.union([z.number(), z.null()]).optional(), "previewHttps": z.boolean().optional(), "previewPath": z.union([z.string(), z.null()]).optional(), "previewCertificateType": z.enum(["letsencrypt","none","custom"]).optional(), "previewCustomCertResolver": z.union([z.string(), z.null()]).optional(), "previewLimit": z.union([z.number(), z.null()]).optional(), "isPreviewDeploymentsActive": z.union([z.boolean(), z.null()]).optional(), "previewRequireCollaboratorPermissions": z.union([z.boolean(), z.null()]).optional(), "rollbackActive": z.union([z.boolean(), z.null()]).optional(), "buildArgs": z.union([z.string(), z.null()]).optional(), "buildSecrets": z.union([z.string(), z.null()]).optional(), "memoryReservation": z.union([z.string(), z.null()]).optional(), "memoryLimit": z.union([z.string(), z.null()]).optional(), "cpuReservation": z.union([z.string(), z.null()]).optional(), "cpuLimit": z.union([z.string(), z.null()]).optional(), "shmSize": z.union([z.string().regex(new RegExp("^[1-9]\\d*$")), z.null()]).optional(), "title": z.union([z.string(), z.null()]).optional(), "enabled": z.union([z.boolean(), z.null()]).optional(), "subtitle": z.union([z.string(), z.null()]).optional(), "command": z.union([z.string(), z.null()]).optional(), "args": z.union([z.array(z.string()).max(1000), z.null()]).optional(), "icon": z.union([z.string().max(2097152), z.null()]).optional(), "sourceType": z.enum(["github","docker","git","gitlab","bitbucket","gitea","drop"]).optional(), "cleanCache": z.union([z.boolean(), z.null()]).optional(), "repository": z.union([z.string(), z.null()]).optional(), "owner": z.union([z.string(), z.null()]).optional(), "branch": z.union([z.string(), z.null()]).optional(), "buildPath": z.union([z.string(), z.null()]).optional(), "triggerType": z.union([z.enum(["push","tag"]), z.null()]).optional(), "autoDeploy": z.union([z.boolean(), z.null()]).optional(), "gitlabProjectId": z.union([z.number().int().gte(-2147483648).lte(2147483647), z.null()]).optional(), "gitlabRepository": z.union([z.string(), z.null()]).optional(), "gitlabOwner": z.union([z.string(), z.null()]).optional(), "gitlabBranch": z.union([z.string(), z.null()]).optional(), "gitlabBuildPath": z.union([z.string(), z.null()]).optional(), "gitlabPathNamespace": z.union([z.string(), z.null()]).optional(), "giteaRepository": z.union([z.string(), z.null()]).optional(), "giteaOwner": z.union([z.string(), z.null()]).optional(), "giteaBranch": z.union([z.string(), z.null()]).optional(), "giteaBuildPath": z.union([z.string(), z.null()]).optional(), "bitbucketRepository": z.union([z.string(), z.null()]).optional(), "bitbucketRepositorySlug": z.union([z.string(), z.null()]).optional(), "bitbucketOwner": z.union([z.string(), z.null()]).optional(), "bitbucketBranch": z.union([z.string(), z.null()]).optional(), "bitbucketBuildPath": z.union([z.string(), z.null()]).optional(), "username": z.union([z.string(), z.null()]).optional(), "password": z.union([z.string(), z.null()]).optional(), "dockerImage": z.union([z.string(), z.null()]).optional(), "registryUrl": z.union([z.string(), z.null()]).optional(), "customGitUrl": z.union([z.string(), z.null()]).optional(), "customGitBranch": z.union([z.string(), z.null()]).optional(), "customGitBuildPath": z.union([z.string(), z.null()]).optional(), "customGitSSHKeyId": z.union([z.string(), z.null()]).optional(), "enableSubmodules": z.boolean().optional(), "dockerfile": z.union([z.string(), z.null()]).optional(), "dockerContextPath": z.union([z.string(), z.null()]).optional(), "dockerBuildStage": z.union([z.string().regex(new RegExp("^([a-zA-Z0-9][a-zA-Z0-9._-]*)?$")), z.null()]).optional(), "dropBuildPath": z.union([z.string(), z.null()]).optional(), "healthCheckSwarm": z.union([z.object({ "Test": z.array(z.string()).max(1000).optional(), "Interval": z.number().optional(), "Timeout": z.number().optional(), "StartPeriod": z.number().optional(), "Retries": z.number().optional() }).strict(), z.null()]).optional(), "restartPolicySwarm": z.union([z.object({ "Condition": z.string().optional(), "Delay": z.number().optional(), "MaxAttempts": z.number().optional(), "Window": z.number().optional() }).strict(), z.null()]).optional(), "placementSwarm": z.union([z.object({ "Constraints": z.array(z.string()).max(1000).optional(), "Preferences": z.array(z.object({ "Spread": z.object({ "SpreadDescriptor": z.string() }) }).strict()).max(1000).optional(), "MaxReplicas": z.number().optional(), "Platforms": z.array(z.object({ "Architecture": z.string(), "OS": z.string() }).strict()).max(1000).optional() }).strict(), z.null()]).optional(), "updateConfigSwarm": z.union([z.object({ "Parallelism": z.number(), "Delay": z.number().optional(), "FailureAction": z.string().optional(), "Monitor": z.number().optional(), "MaxFailureRatio": z.number().optional(), "Order": z.string() }).strict(), z.null()]).optional(), "rollbackConfigSwarm": z.union([z.object({ "Parallelism": z.number(), "Delay": z.number().optional(), "FailureAction": z.string().optional(), "Monitor": z.number().optional(), "MaxFailureRatio": z.number().optional(), "Order": z.string() }).strict(), z.null()]).optional(), "modeSwarm": z.union([z.object({ "Replicated": z.object({ "Replicas": z.number().optional() }).strict().optional(), "Global": z.object({}).optional(), "ReplicatedJob": z.object({ "MaxConcurrent": z.number().optional(), "TotalCompletions": z.number().optional() }).strict().optional(), "GlobalJob": z.object({}).optional() }).strict(), z.null()]).optional(), "labelsSwarm": z.union([z.record(z.string(), z.string()), z.null()]).optional(), "networkSwarm": z.union([z.array(z.object({ "Target": z.string().optional(), "Aliases": z.array(z.string()).max(1000).optional(), "DriverOpts": z.record(z.string(), z.string()).optional() }).strict()).max(1000), z.null()]).optional(), "stopGracePeriodSwarm": z.union([z.number(), z.null()]).optional(), "endpointSpecSwarm": z.union([z.object({ "Mode": z.string().optional(), "Ports": z.array(z.object({ "Protocol": z.string().optional(), "TargetPort": z.number().optional(), "PublishedPort": z.number().optional(), "PublishMode": z.string().optional() }).strict()).max(1000).optional() }).strict(), z.null()]).optional(), "logDriverSwarm": z.union([z.object({ "Name": z.string().optional(), "Options": z.record(z.string(), z.string()).optional() }).strict(), z.null()]).optional(), "ulimitsSwarm": z.union([z.array(z.object({ "Name": z.string().min(1), "Soft": z.number().int().gte(-1).lte(9007199254740991), "Hard": z.number().int().gte(-1).lte(9007199254740991) }).strict()).max(1000), z.null()]).optional(), "replicas": z.number().int().gte(-2147483648).lte(2147483647).optional(), "applicationStatus": z.enum(["idle","running","done","error"]).optional(), "buildType": z.enum(["dockerfile","heroku_buildpacks","paketo_buildpacks","nixpacks","static","railpack"]).optional(), "railpackVersion": z.union([z.string().regex(new RegExp("^([a-zA-Z0-9][a-zA-Z0-9._-]*)?$")), z.null()]).optional(), "herokuVersion": z.union([z.string().regex(new RegExp("^([a-zA-Z0-9][a-zA-Z0-9._-]*)?$")), z.null()]).optional(), "publishDirectory": z.union([z.string(), z.null()]).optional(), "isStaticSpa": z.union([z.boolean(), z.null()]).optional(), "createEnvFile": z.boolean().optional(), "createdAt": z.string().optional(), "registryId": z.union([z.string(), z.null()]).optional(), "rollbackRegistryId": z.union([z.string(), z.null()]).optional(), "githubId": z.union([z.string(), z.null()]).optional(), "gitlabId": z.union([z.string(), z.null()]).optional(), "giteaId": z.union([z.string(), z.null()]).optional(), "bitbucketId": z.union([z.string(), z.null()]).optional(), "buildServerId": z.union([z.string(), z.null()]).optional(), "buildRegistryId": z.union([z.string(), z.null()]).optional(), "networkIds": z.union([z.array(z.string()).max(1000), z.null()]).optional(), "detachDokployNetwork": z.boolean().optional() }),
+    schema: z.object({ "applicationId": z.string().min(1), "name": z.string().min(1).optional(), "appName": z.string().regex(new RegExp("^[a-zA-Z0-9._-]+$")).min(1).max(63).optional(), "description": z.union([z.string(), z.null()]).optional(), "env": z.union([z.string(), z.null()]).optional(), "previewEnv": z.union([z.string(), z.null()]).optional(), "watchPaths": z.union([z.array(z.string().max(256)).max(64), z.null()]).optional(), "previewBuildArgs": z.union([z.string(), z.null()]).optional(), "previewBuildSecrets": z.union([z.string(), z.null()]).optional(), "previewLabels": z.union([z.array(z.string()).max(1000), z.null()]).optional(), "previewWildcard": z.union([z.string(), z.null()]).optional(), "previewPort": z.union([z.number(), z.null()]).optional(), "previewHttps": z.boolean().optional(), "previewPath": z.union([z.string(), z.null()]).optional(), "previewCertificateType": z.enum(["letsencrypt","none","custom"]).optional(), "previewCustomCertResolver": z.union([z.string(), z.null()]).optional(), "previewLimit": z.union([z.number(), z.null()]).optional(), "isPreviewDeploymentsActive": z.union([z.boolean(), z.null()]).optional(), "previewRequireCollaboratorPermissions": z.union([z.boolean(), z.null()]).optional(), "previewIsolatedVolumes": z.boolean().optional(), "rollbackActive": z.union([z.boolean(), z.null()]).optional(), "buildArgs": z.union([z.string(), z.null()]).optional(), "buildSecrets": z.union([z.string(), z.null()]).optional(), "memoryReservation": z.union([z.string(), z.null()]).optional(), "memoryLimit": z.union([z.string(), z.null()]).optional(), "cpuReservation": z.union([z.string(), z.null()]).optional(), "cpuLimit": z.union([z.string(), z.null()]).optional(), "shmSize": z.union([z.string().regex(new RegExp("^[1-9]\\d*$")), z.null()]).optional(), "title": z.union([z.string(), z.null()]).optional(), "enabled": z.union([z.boolean(), z.null()]).optional(), "subtitle": z.union([z.string(), z.null()]).optional(), "command": z.union([z.string(), z.null()]).optional(), "args": z.union([z.array(z.string()).max(1000), z.null()]).optional(), "icon": z.union([z.string().max(2097152), z.null()]).optional(), "sourceType": z.enum(["github","docker","git","gitlab","bitbucket","gitea","azure-devops","drop"]).optional(), "cleanCache": z.union([z.boolean(), z.null()]).optional(), "repository": z.union([z.string(), z.null()]).optional(), "owner": z.union([z.string(), z.null()]).optional(), "branch": z.union([z.string(), z.null()]).optional(), "buildPath": z.union([z.string(), z.null()]).optional(), "triggerType": z.union([z.enum(["push","tag"]), z.null()]).optional(), "autoDeploy": z.union([z.boolean(), z.null()]).optional(), "gitlabProjectId": z.union([z.number().int().gte(-2147483648).lte(2147483647), z.null()]).optional(), "gitlabRepository": z.union([z.string(), z.null()]).optional(), "gitlabOwner": z.union([z.string(), z.null()]).optional(), "gitlabBranch": z.union([z.string(), z.null()]).optional(), "gitlabBuildPath": z.union([z.string(), z.null()]).optional(), "gitlabPathNamespace": z.union([z.string(), z.null()]).optional(), "giteaRepository": z.union([z.string(), z.null()]).optional(), "giteaOwner": z.union([z.string(), z.null()]).optional(), "giteaBranch": z.union([z.string(), z.null()]).optional(), "giteaBuildPath": z.union([z.string(), z.null()]).optional(), "bitbucketRepository": z.union([z.string(), z.null()]).optional(), "bitbucketRepositorySlug": z.union([z.string(), z.null()]).optional(), "bitbucketOwner": z.union([z.string(), z.null()]).optional(), "bitbucketBranch": z.union([z.string(), z.null()]).optional(), "bitbucketBuildPath": z.union([z.string(), z.null()]).optional(), "azureDevopsProject": z.union([z.string(), z.null()]).optional(), "azureDevopsRepository": z.union([z.string(), z.null()]).optional(), "azureDevopsBranch": z.union([z.string(), z.null()]).optional(), "azureDevopsBuildPath": z.union([z.string(), z.null()]).optional(), "username": z.union([z.string(), z.null()]).optional(), "password": z.union([z.string(), z.null()]).optional(), "dockerImage": z.union([z.string(), z.null()]).optional(), "registryUrl": z.union([z.string(), z.null()]).optional(), "customGitUrl": z.union([z.string(), z.null()]).optional(), "customGitBranch": z.union([z.string(), z.null()]).optional(), "customGitBuildPath": z.union([z.string(), z.null()]).optional(), "customGitSSHKeyId": z.union([z.string(), z.null()]).optional(), "enableSubmodules": z.boolean().optional(), "dockerfile": z.union([z.string(), z.null()]).optional(), "dockerContextPath": z.union([z.string(), z.null()]).optional(), "dockerBuildStage": z.union([z.string().regex(new RegExp("^([a-zA-Z0-9][a-zA-Z0-9._-]*)?$")), z.null()]).optional(), "dropBuildPath": z.union([z.string(), z.null()]).optional(), "healthCheckSwarm": z.union([z.object({ "Test": z.array(z.string()).max(1000).optional(), "Interval": z.number().optional(), "Timeout": z.number().optional(), "StartPeriod": z.number().optional(), "Retries": z.number().optional() }).strict(), z.null()]).optional(), "restartPolicySwarm": z.union([z.object({ "Condition": z.string().optional(), "Delay": z.number().optional(), "MaxAttempts": z.number().optional(), "Window": z.number().optional() }).strict(), z.null()]).optional(), "placementSwarm": z.union([z.object({ "Constraints": z.array(z.string()).max(1000).optional(), "Preferences": z.array(z.object({ "Spread": z.object({ "SpreadDescriptor": z.string() }) }).strict()).max(1000).optional(), "MaxReplicas": z.number().optional(), "Platforms": z.array(z.object({ "Architecture": z.string(), "OS": z.string() }).strict()).max(1000).optional() }).strict(), z.null()]).optional(), "updateConfigSwarm": z.union([z.object({ "Parallelism": z.number(), "Delay": z.number().optional(), "FailureAction": z.string().optional(), "Monitor": z.number().optional(), "MaxFailureRatio": z.number().optional(), "Order": z.string() }).strict(), z.null()]).optional(), "rollbackConfigSwarm": z.union([z.object({ "Parallelism": z.number(), "Delay": z.number().optional(), "FailureAction": z.string().optional(), "Monitor": z.number().optional(), "MaxFailureRatio": z.number().optional(), "Order": z.string() }).strict(), z.null()]).optional(), "modeSwarm": z.union([z.object({ "Replicated": z.object({ "Replicas": z.number().optional() }).strict().optional(), "Global": z.object({}).optional(), "ReplicatedJob": z.object({ "MaxConcurrent": z.number().optional(), "TotalCompletions": z.number().optional() }).strict().optional(), "GlobalJob": z.object({}).optional() }).strict(), z.null()]).optional(), "labelsSwarm": z.union([z.record(z.string(), z.string()), z.null()]).optional(), "networkSwarm": z.union([z.array(z.object({ "Target": z.string().optional(), "Aliases": z.array(z.string()).max(1000).optional(), "DriverOpts": z.record(z.string(), z.string()).optional() }).strict()).max(1000), z.null()]).optional(), "stopGracePeriodSwarm": z.union([z.number(), z.null()]).optional(), "endpointSpecSwarm": z.union([z.object({ "Mode": z.string().optional(), "Ports": z.array(z.object({ "Protocol": z.string().optional(), "TargetPort": z.number().optional(), "PublishedPort": z.number().optional(), "PublishMode": z.string().optional() }).strict()).max(1000).optional() }).strict(), z.null()]).optional(), "logDriverSwarm": z.union([z.object({ "Name": z.string().optional(), "Options": z.record(z.string(), z.string()).optional() }).strict(), z.null()]).optional(), "ulimitsSwarm": z.union([z.array(z.object({ "Name": z.string().min(1), "Soft": z.number().int().gte(-1).lte(9007199254740991), "Hard": z.number().int().gte(-1).lte(9007199254740991) }).strict()).max(1000), z.null()]).optional(), "replicas": z.number().int().gte(-2147483648).lte(2147483647).optional(), "applicationStatus": z.enum(["idle","running","done","error"]).optional(), "buildType": z.enum(["dockerfile","heroku_buildpacks","paketo_buildpacks","nixpacks","static","railpack"]).optional(), "railpackVersion": z.union([z.string().regex(new RegExp("^([a-zA-Z0-9][a-zA-Z0-9._-]*)?$")), z.null()]).optional(), "herokuVersion": z.union([z.string().regex(new RegExp("^([a-zA-Z0-9][a-zA-Z0-9._-]*)?$")), z.null()]).optional(), "publishDirectory": z.union([z.string(), z.null()]).optional(), "isStaticSpa": z.union([z.boolean(), z.null()]).optional(), "createEnvFile": z.boolean().optional(), "createdAt": z.string().optional(), "registryId": z.union([z.string(), z.null()]).optional(), "rollbackRegistryId": z.union([z.string(), z.null()]).optional(), "githubId": z.union([z.string(), z.null()]).optional(), "gitlabId": z.union([z.string(), z.null()]).optional(), "giteaId": z.union([z.string(), z.null()]).optional(), "bitbucketId": z.union([z.string(), z.null()]).optional(), "azureDevopsId": z.union([z.string(), z.null()]).optional(), "buildServerId": z.union([z.string(), z.null()]).optional(), "buildRegistryId": z.union([z.string(), z.null()]).optional(), "networkIds": z.union([z.array(z.string()).max(1000), z.null()]).optional(), "detachDokployNetwork": z.boolean().optional() }),
     annotations: {
       title: "Application Update",
       ...{"openWorldHint":true},
@@ -412,18 +436,6 @@ export const generatedTools: ToolDefinition[] = [
     annotations: {
       title: "Application UpdateTraefikConfig",
       ...{"openWorldHint":true},
-    },
-  },
-  {
-    name: "application-readAppMonitoring",
-    description: "GET /application.readAppMonitoring",
-    tag: "application",
-    method: "GET",
-    path: "/application.readAppMonitoring",
-    schema: z.object({ "appName": z.string().min(1), "serviceId": z.string().optional() }),
-    annotations: {
-      title: "Application ReadAppMonitoring",
-      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
     },
   },
   {
@@ -950,7 +962,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "compose",
     method: "POST",
     path: "/compose.create",
-    schema: z.object({ "name": z.string().min(1), "description": z.union([z.string(), z.null()]).optional(), "environmentId": z.string(), "composeType": z.enum(["docker-compose","stack"]).optional(), "appName": z.string().regex(new RegExp("^[a-zA-Z0-9._-]+$")).min(1).max(63).optional(), "serverId": z.union([z.string(), z.null()]).optional(), "composeFile": z.string().optional(), "sourceType": z.enum(["git","github","gitlab","bitbucket","gitea","raw"]).optional() }),
+    schema: z.object({ "name": z.string().min(1), "description": z.union([z.string(), z.null()]).optional(), "environmentId": z.string(), "composeType": z.enum(["docker-compose","stack"]).optional(), "appName": z.string().regex(new RegExp("^[a-zA-Z0-9._-]+$")).min(1).max(63).optional(), "serverId": z.union([z.string(), z.null()]).optional(), "composeFile": z.string().optional(), "sourceType": z.enum(["git","github","gitlab","bitbucket","gitea","azure-devops","raw"]).optional() }),
     annotations: {
       title: "Compose Create",
       ...{"openWorldHint":true},
@@ -986,7 +998,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "compose",
     method: "POST",
     path: "/compose.update",
-    schema: z.object({ "composeId": z.string(), "name": z.string().min(1).optional(), "appName": z.string().regex(new RegExp("^[a-zA-Z0-9._-]+$")).min(1).max(63).optional(), "description": z.union([z.string(), z.null()]).optional(), "env": z.union([z.string(), z.null()]).optional(), "composeFile": z.string().optional(), "sourceType": z.enum(["git","github","gitlab","bitbucket","gitea","raw"]).optional(), "composeType": z.enum(["docker-compose","stack"]).optional(), "repository": z.union([z.string(), z.null()]).optional(), "owner": z.union([z.string(), z.null()]).optional(), "branch": z.union([z.string().regex(new RegExp("^[a-zA-Z0-9._\\-/#]+$")).min(1), z.null()]).optional(), "autoDeploy": z.union([z.boolean(), z.null()]).optional(), "gitlabProjectId": z.union([z.number().int().gte(-2147483648).lte(2147483647), z.null()]).optional(), "gitlabRepository": z.union([z.string(), z.null()]).optional(), "gitlabOwner": z.union([z.string(), z.null()]).optional(), "gitlabBranch": z.union([z.string().regex(new RegExp("^[a-zA-Z0-9._\\-/#]+$")).min(1), z.null()]).optional(), "gitlabPathNamespace": z.union([z.string(), z.null()]).optional(), "bitbucketRepository": z.union([z.string(), z.null()]).optional(), "bitbucketRepositorySlug": z.union([z.string(), z.null()]).optional(), "bitbucketOwner": z.union([z.string(), z.null()]).optional(), "bitbucketBranch": z.union([z.string().regex(new RegExp("^[a-zA-Z0-9._\\-/#]+$")).min(1), z.null()]).optional(), "giteaRepository": z.union([z.string(), z.null()]).optional(), "giteaOwner": z.union([z.string(), z.null()]).optional(), "giteaBranch": z.union([z.string().regex(new RegExp("^[a-zA-Z0-9._\\-/#]+$")).min(1), z.null()]).optional(), "customGitUrl": z.union([z.string(), z.null()]).optional(), "customGitBranch": z.union([z.string().regex(new RegExp("^[a-zA-Z0-9._\\-/#]+$")).min(1), z.null()]).optional(), "customGitSSHKeyId": z.union([z.string(), z.null()]).optional(), "command": z.string().optional(), "createEnvFile": z.boolean().optional(), "enableSubmodules": z.boolean().optional(), "composePath": z.string().regex(new RegExp("^[a-zA-Z0-9._@+][a-zA-Z0-9._@+/-]*$")).min(1).optional(), "suffix": z.string().optional(), "randomize": z.boolean().optional(), "isolatedDeployment": z.boolean().optional(), "isolatedDeploymentsVolume": z.boolean().optional(), "pullImages": z.boolean().optional(), "triggerType": z.union([z.enum(["push","tag"]), z.null()]).optional(), "composeStatus": z.enum(["idle","running","done","error"]).optional(), "icon": z.union([z.string().max(2097152), z.null()]).optional(), "createdAt": z.string().optional(), "watchPaths": z.union([z.array(z.string().max(256)).max(64), z.null()]).optional(), "githubId": z.union([z.string(), z.null()]).optional(), "gitlabId": z.union([z.string(), z.null()]).optional(), "bitbucketId": z.union([z.string(), z.null()]).optional(), "giteaId": z.union([z.string(), z.null()]).optional(), "serviceNetworks": z.union([z.array(z.object({ "serviceName": z.string(), "networkIds": z.array(z.string()).max(1000), "detachDokployNetwork": z.boolean(), "attachDokployNetwork": z.boolean().optional() })).max(1000), z.null()]).optional() }),
+    schema: z.object({ "composeId": z.string(), "name": z.string().min(1).optional(), "appName": z.string().regex(new RegExp("^[a-zA-Z0-9._-]+$")).min(1).max(63).optional(), "description": z.union([z.string(), z.null()]).optional(), "env": z.union([z.string(), z.null()]).optional(), "composeFile": z.string().optional(), "sourceType": z.enum(["git","github","gitlab","bitbucket","gitea","azure-devops","raw"]).optional(), "composeType": z.enum(["docker-compose","stack"]).optional(), "repository": z.union([z.string(), z.null()]).optional(), "owner": z.union([z.string(), z.null()]).optional(), "branch": z.union([z.string().regex(new RegExp("^[a-zA-Z0-9._\\-/#]+$")).min(1), z.null()]).optional(), "autoDeploy": z.union([z.boolean(), z.null()]).optional(), "gitlabProjectId": z.union([z.number().int().gte(-2147483648).lte(2147483647), z.null()]).optional(), "gitlabRepository": z.union([z.string(), z.null()]).optional(), "gitlabOwner": z.union([z.string(), z.null()]).optional(), "gitlabBranch": z.union([z.string().regex(new RegExp("^[a-zA-Z0-9._\\-/#]+$")).min(1), z.null()]).optional(), "gitlabPathNamespace": z.union([z.string(), z.null()]).optional(), "bitbucketRepository": z.union([z.string(), z.null()]).optional(), "bitbucketRepositorySlug": z.union([z.string(), z.null()]).optional(), "bitbucketOwner": z.union([z.string(), z.null()]).optional(), "bitbucketBranch": z.union([z.string().regex(new RegExp("^[a-zA-Z0-9._\\-/#]+$")).min(1), z.null()]).optional(), "giteaRepository": z.union([z.string(), z.null()]).optional(), "giteaOwner": z.union([z.string(), z.null()]).optional(), "giteaBranch": z.union([z.string().regex(new RegExp("^[a-zA-Z0-9._\\-/#]+$")).min(1), z.null()]).optional(), "azureDevopsProject": z.union([z.string(), z.null()]).optional(), "azureDevopsRepository": z.union([z.string(), z.null()]).optional(), "azureDevopsBranch": z.union([z.string().regex(new RegExp("^[a-zA-Z0-9._\\-/#]+$")).min(1), z.null()]).optional(), "customGitUrl": z.union([z.string(), z.null()]).optional(), "customGitBranch": z.union([z.string().regex(new RegExp("^[a-zA-Z0-9._\\-/#]+$")).min(1), z.null()]).optional(), "customGitSSHKeyId": z.union([z.string(), z.null()]).optional(), "command": z.string().optional(), "createEnvFile": z.boolean().optional(), "enableSubmodules": z.boolean().optional(), "composePath": z.string().regex(new RegExp("^[a-zA-Z0-9._@+][a-zA-Z0-9._@+/-]*$")).min(1).optional(), "suffix": z.string().optional(), "randomize": z.boolean().optional(), "isolatedDeployment": z.boolean().optional(), "isolatedDeploymentsVolume": z.boolean().optional(), "pullImages": z.boolean().optional(), "triggerType": z.union([z.enum(["push","tag"]), z.null()]).optional(), "composeStatus": z.enum(["idle","running","done","error"]).optional(), "icon": z.union([z.string().max(2097152), z.null()]).optional(), "createdAt": z.string().optional(), "watchPaths": z.union([z.array(z.string().max(256)).max(64), z.null()]).optional(), "githubId": z.union([z.string(), z.null()]).optional(), "gitlabId": z.union([z.string(), z.null()]).optional(), "bitbucketId": z.union([z.string(), z.null()]).optional(), "giteaId": z.union([z.string(), z.null()]).optional(), "azureDevopsId": z.union([z.string(), z.null()]).optional(), "serviceNetworks": z.union([z.array(z.object({ "serviceName": z.string(), "networkIds": z.array(z.string()).max(1000), "detachDokployNetwork": z.boolean(), "attachDokployNetwork": z.boolean().optional() })).max(1000), z.null()]).optional() }),
     annotations: {
       title: "Compose Update",
       ...{"openWorldHint":true},
@@ -1470,7 +1482,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "destination",
     method: "POST",
     path: "/destination.create",
-    schema: z.object({ "name": z.string().min(1), "provider": z.union([z.string(), z.null()]), "accessKey": z.string(), "bucket": z.string(), "region": z.string(), "endpoint": z.string(), "secretAccessKey": z.string(), "additionalFlags": z.union([z.array(z.string().regex(new RegExp("^--[a-zA-Z0-9-]+(=[a-zA-Z0-9._:/@-]+)?$"))).max(1000).default([]), z.null()]), "serverId": z.string().optional(), "encryptionEnabled": z.boolean().optional(), "encryptionKey": z.string().min(16).optional(), "ageRecipients": z.union([z.string().max(65536), z.null()]).optional() }),
+    schema: z.object({ "name": z.string().min(1), "provider": z.union([z.string(), z.null()]), "bucket": z.string(), "region": z.string(), "endpoint": z.string(), "additionalFlags": z.union([z.array(z.string().regex(new RegExp("^--[a-zA-Z0-9-]+(=[a-zA-Z0-9._:/@-]+)?$"))).max(1000).default([]), z.null()]), "accessKey": z.string().default(""), "secretAccessKey": z.string().default(""), "serverId": z.string().optional(), "encryptionEnabled": z.boolean().optional(), "encryptionKey": z.string().min(16).optional(), "ageRecipients": z.union([z.string().max(65536), z.null()]).optional() }),
     annotations: {
       title: "Destination Create",
       ...{"openWorldHint":true},
@@ -1482,7 +1494,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "destination",
     method: "POST",
     path: "/destination.testConnection",
-    schema: z.object({ "name": z.string().min(1), "provider": z.union([z.string(), z.null()]), "accessKey": z.string(), "bucket": z.string(), "region": z.string(), "endpoint": z.string(), "secretAccessKey": z.string(), "additionalFlags": z.union([z.array(z.string().regex(new RegExp("^--[a-zA-Z0-9-]+(=[a-zA-Z0-9._:/@-]+)?$"))).max(1000).default([]), z.null()]), "serverId": z.string().optional(), "encryptionEnabled": z.boolean().optional(), "encryptionKey": z.string().min(16).optional(), "ageRecipients": z.union([z.string().max(65536), z.null()]).optional(), "destinationId": z.string().min(1).optional() }),
+    schema: z.object({ "name": z.string().min(1), "provider": z.union([z.string(), z.null()]), "bucket": z.string(), "region": z.string(), "endpoint": z.string(), "additionalFlags": z.union([z.array(z.string().regex(new RegExp("^--[a-zA-Z0-9-]+(=[a-zA-Z0-9._:/@-]+)?$"))).max(1000).default([]), z.null()]), "accessKey": z.string().default(""), "secretAccessKey": z.string().default(""), "serverId": z.string().optional(), "encryptionEnabled": z.boolean().optional(), "encryptionKey": z.string().min(16).optional(), "ageRecipients": z.union([z.string().max(65536), z.null()]).optional(), "destinationId": z.string().min(1).optional() }),
     annotations: {
       title: "Destination TestConnection",
       ...{"openWorldHint":true},
@@ -1513,6 +1525,30 @@ export const generatedTools: ToolDefinition[] = [
     },
   },
   {
+    name: "destination-backupOptions",
+    description: "GET /destination.backupOptions",
+    tag: "destination",
+    method: "GET",
+    path: "/destination.backupOptions",
+    schema: z.object({}),
+    annotations: {
+      title: "Destination BackupOptions",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "destination-volumeBackupOptions",
+    description: "GET /destination.volumeBackupOptions",
+    tag: "destination",
+    method: "GET",
+    path: "/destination.volumeBackupOptions",
+    schema: z.object({}),
+    annotations: {
+      title: "Destination VolumeBackupOptions",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
     name: "destination-remove",
     description: "POST /destination.remove",
     tag: "destination",
@@ -1530,7 +1566,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "destination",
     method: "POST",
     path: "/destination.update",
-    schema: z.object({ "name": z.string().min(1), "accessKey": z.string(), "bucket": z.string(), "region": z.string(), "endpoint": z.string(), "secretAccessKey": z.string(), "destinationId": z.string(), "provider": z.union([z.string(), z.null()]), "additionalFlags": z.union([z.array(z.string().regex(new RegExp("^--[a-zA-Z0-9-]+(=[a-zA-Z0-9._:/@-]+)?$"))).max(1000), z.null()]), "serverId": z.string().optional(), "encryptionEnabled": z.boolean().optional(), "encryptionKey": z.string().min(16).optional(), "ageRecipients": z.union([z.string().max(65536), z.null()]).optional() }),
+    schema: z.object({ "name": z.string().min(1), "bucket": z.string(), "region": z.string(), "endpoint": z.string(), "destinationId": z.string(), "provider": z.union([z.string(), z.null()]), "additionalFlags": z.union([z.array(z.string().regex(new RegExp("^--[a-zA-Z0-9-]+(=[a-zA-Z0-9._:/@-]+)?$"))).max(1000), z.null()]), "accessKey": z.string().optional(), "secretAccessKey": z.string().optional(), "serverId": z.string().optional(), "encryptionEnabled": z.boolean().optional(), "encryptionKey": z.string().min(16).optional(), "ageRecipients": z.union([z.string().max(65536), z.null()]).optional() }),
     annotations: {
       title: "Destination Update",
       ...{"openWorldHint":true},
@@ -2346,7 +2382,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "gitea",
     method: "POST",
     path: "/gitea.create",
-    schema: z.object({ "giteaId": z.string().optional(), "giteaUrl": z.string().min(1), "giteaInternalUrl": z.union([z.string(), z.null()]).optional(), "redirectUri": z.string().optional(), "clientId": z.string().optional(), "clientSecret": z.string().optional(), "webhookSecret": z.string().optional(), "organizationName": z.string().optional(), "gitProviderId": z.string().optional(), "accessToken": z.string().optional(), "refreshToken": z.string().optional(), "expiresAt": z.number().optional(), "scopes": z.string().optional(), "lastAuthenticatedAt": z.number().optional(), "name": z.string().min(1), "giteaUsername": z.string().optional() }),
+    schema: z.object({ "giteaId": z.string().optional(), "giteaUrl": z.string().min(1), "giteaInternalUrl": z.union([z.string(), z.null()]).optional(), "redirectUri": z.string().optional(), "clientId": z.string().optional(), "clientSecret": z.string().optional(), "webhookSecret": z.string().optional(), "organizationName": z.string().optional(), "gitProviderId": z.string().optional(), "accessToken": z.string().optional(), "refreshToken": z.string().optional(), "expiresAt": z.number().optional(), "scopes": z.string().optional(), "lastAuthenticatedAt": z.union([z.number().int().gte(-2147483648).lte(2147483647), z.null()]).optional(), "name": z.string().min(1), "giteaUsername": z.string().optional() }),
     annotations: {
       title: "Gitea Create",
       ...{"openWorldHint":true},
@@ -2418,7 +2454,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "gitea",
     method: "POST",
     path: "/gitea.update",
-    schema: z.object({ "giteaId": z.string().min(1), "giteaUrl": z.string().min(1), "giteaInternalUrl": z.union([z.string(), z.null()]).optional(), "redirectUri": z.string().optional(), "clientId": z.string().optional(), "clientSecret": z.string().optional(), "webhookSecret": z.string().optional(), "organizationName": z.string().optional(), "gitProviderId": z.string(), "accessToken": z.string().optional(), "refreshToken": z.string().optional(), "expiresAt": z.number().optional(), "scopes": z.string().optional(), "lastAuthenticatedAt": z.number().optional(), "name": z.string().min(1), "giteaUsername": z.string().optional() }),
+    schema: z.object({ "giteaId": z.string().min(1), "giteaUrl": z.string().min(1), "giteaInternalUrl": z.union([z.string(), z.null()]).optional(), "redirectUri": z.string().optional(), "clientId": z.string().optional(), "clientSecret": z.string().optional(), "webhookSecret": z.string().optional(), "organizationName": z.string().optional(), "gitProviderId": z.string(), "accessToken": z.string().optional(), "refreshToken": z.string().optional(), "expiresAt": z.number().optional(), "scopes": z.string().optional(), "lastAuthenticatedAt": z.union([z.number().int().gte(-2147483648).lte(2147483647), z.null()]).optional(), "name": z.string().min(1), "giteaUsername": z.string().optional() }),
     annotations: {
       title: "Gitea Update",
       ...{"openWorldHint":true},
@@ -2434,6 +2470,90 @@ export const generatedTools: ToolDefinition[] = [
     annotations: {
       title: "Gitea GetGiteaUrl",
       ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "azureDevops-create",
+    description: "POST /azureDevops.create",
+    tag: "azureDevops",
+    method: "POST",
+    path: "/azureDevops.create",
+    schema: z.object({ "name": z.string().min(1), "organizationUrl": z.string().url(), "personalAccessToken": z.string().min(1) }),
+    annotations: {
+      title: "AzureDevops Create",
+      ...{"openWorldHint":true},
+    },
+  },
+  {
+    name: "azureDevops-one",
+    description: "GET /azureDevops.one",
+    tag: "azureDevops",
+    method: "GET",
+    path: "/azureDevops.one",
+    schema: z.object({ "azureDevopsId": z.string().min(1) }),
+    annotations: {
+      title: "AzureDevops One",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "azureDevops-azureDevopsProviders",
+    description: "GET /azureDevops.azureDevopsProviders",
+    tag: "azureDevops",
+    method: "GET",
+    path: "/azureDevops.azureDevopsProviders",
+    schema: z.object({}),
+    annotations: {
+      title: "AzureDevops AzureDevopsProviders",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "azureDevops-getRepositories",
+    description: "GET /azureDevops.getRepositories",
+    tag: "azureDevops",
+    method: "GET",
+    path: "/azureDevops.getRepositories",
+    schema: z.object({ "azureDevopsId": z.string().min(1) }),
+    annotations: {
+      title: "AzureDevops GetRepositories",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "azureDevops-getBranches",
+    description: "GET /azureDevops.getBranches",
+    tag: "azureDevops",
+    method: "GET",
+    path: "/azureDevops.getBranches",
+    schema: z.object({ "azureDevopsId": z.string().optional(), "project": z.string().min(1), "repository": z.string().min(1) }),
+    annotations: {
+      title: "AzureDevops GetBranches",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "azureDevops-testConnection",
+    description: "POST /azureDevops.testConnection",
+    tag: "azureDevops",
+    method: "POST",
+    path: "/azureDevops.testConnection",
+    schema: z.object({ "azureDevopsId": z.string().optional(), "organizationUrl": z.string().url(), "personalAccessToken": z.string().optional() }),
+    annotations: {
+      title: "AzureDevops TestConnection",
+      ...{"openWorldHint":true},
+    },
+  },
+  {
+    name: "azureDevops-update",
+    description: "POST /azureDevops.update",
+    tag: "azureDevops",
+    method: "POST",
+    path: "/azureDevops.update",
+    schema: z.object({ "azureDevopsId": z.string().min(1), "name": z.string().min(1), "organizationUrl": z.string().url(), "personalAccessToken": z.string().optional() }),
+    annotations: {
+      title: "AzureDevops Update",
+      ...{"openWorldHint":true},
     },
   },
   {
@@ -2457,6 +2577,30 @@ export const generatedTools: ToolDefinition[] = [
     schema: z.object({ "gitProviderId": z.string().min(1), "sharedWithOrganization": z.boolean() }),
     annotations: {
       title: "GitProvider ToggleShare",
+      ...{"openWorldHint":true},
+    },
+  },
+  {
+    name: "gitProvider-repositoryExclusions",
+    description: "GET /gitProvider.repositoryExclusions",
+    tag: "gitProvider",
+    method: "GET",
+    path: "/gitProvider.repositoryExclusions",
+    schema: z.object({ "gitProviderId": z.string().min(1) }),
+    annotations: {
+      title: "GitProvider RepositoryExclusions",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "gitProvider-updateRepositoryExclusions",
+    description: "POST /gitProvider.updateRepositoryExclusions",
+    tag: "gitProvider",
+    method: "POST",
+    path: "/gitProvider.updateRepositoryExclusions",
+    schema: z.object({ "gitProviderId": z.string().min(1), "excludedRepositories": z.array(z.object({ "id": z.string().min(1), "name": z.string().min(1) })).max(1000) }),
+    annotations: {
+      title: "GitProvider UpdateRepositoryExclusions",
       ...{"openWorldHint":true},
     },
   },
@@ -2658,7 +2802,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "libsql",
     method: "POST",
     path: "/libsql.create",
-    schema: z.object({ "name": z.string().min(1), "appName": z.string().regex(new RegExp("^[a-zA-Z0-9._-]+$")).min(1).max(63), "dockerImage": z.string().default("ghcr.io/tursodatabase/libsql-server:v0.24.32"), "environmentId": z.string(), "description": z.union([z.string(), z.null()]), "databaseUser": z.string().min(1), "databasePassword": z.string().regex(new RegExp("^[a-zA-Z0-9@#%^&*()_+\\-=[\\]{}|:,.<>?~]*$")), "sqldNode": z.enum(["primary","replica"]), "sqldPrimaryUrl": z.union([z.string(), z.null()]), "enableNamespaces": z.boolean().default(false), "serverId": z.union([z.string(), z.null()]) }),
+    schema: z.object({ "name": z.string().min(1), "appName": z.string().regex(new RegExp("^[a-zA-Z0-9._-]+$")).min(1).max(63), "dockerImage": z.string().default("ghcr.io/tursodatabase/libsql-server:v0.24.32"), "environmentId": z.string(), "description": z.union([z.string(), z.null()]).optional(), "databaseUser": z.string().min(1), "databasePassword": z.string().regex(new RegExp("^[a-zA-Z0-9@#%^&*()_+\\-=[\\]{}|:,.<>?~]*$")), "sqldNode": z.enum(["primary","replica"]), "sqldPrimaryUrl": z.union([z.string(), z.null()]), "enableNamespaces": z.boolean().default(false), "serverId": z.union([z.string(), z.null()]) }),
     annotations: {
       title: "Libsql Create",
       ...{"openWorldHint":true},
@@ -3145,6 +3289,42 @@ export const generatedTools: ToolDefinition[] = [
     },
   },
   {
+    name: "mcp-settings",
+    description: "GET /mcp.settings",
+    tag: "mcp",
+    method: "GET",
+    path: "/mcp.settings",
+    schema: z.object({}),
+    annotations: {
+      title: "Mcp Settings",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "mcp-client",
+    description: "GET /mcp.client",
+    tag: "mcp",
+    method: "GET",
+    path: "/mcp.client",
+    schema: z.object({ "clientId": z.string().min(1) }),
+    annotations: {
+      title: "Mcp Client",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "mcp-connections",
+    description: "GET /mcp.connections",
+    tag: "mcp",
+    method: "GET",
+    path: "/mcp.connections",
+    schema: z.object({}),
+    annotations: {
+      title: "Mcp Connections",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
     name: "mongo-create",
     description: "POST /mongo.create",
     tag: "mongo",
@@ -3618,7 +3798,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.createSlack",
-    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "webhookUrl": z.string().min(1), "channel": z.string(), "dokployBackupErrorsOnly": z.boolean().optional() }),
+    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "webhookUrl": z.string().min(1), "channel": z.string(), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional() }),
     annotations: {
       title: "Notification CreateSlack",
       ...{"openWorldHint":true},
@@ -3630,7 +3810,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.updateSlack",
-    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "webhookUrl": z.string().optional(), "channel": z.string().optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "notificationId": z.string().min(1), "slackId": z.string(), "organizationId": z.string().optional() }),
+    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "webhookUrl": z.string().optional(), "channel": z.string().optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional(), "notificationId": z.string().min(1), "slackId": z.string(), "organizationId": z.string().optional() }),
     annotations: {
       title: "Notification UpdateSlack",
       ...{"openWorldHint":true},
@@ -3654,7 +3834,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.createTelegram",
-    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "botToken": z.string().min(1), "chatId": z.string().min(1), "messageThreadId": z.string(), "dokployBackupErrorsOnly": z.boolean().optional() }),
+    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "botToken": z.string().min(1), "chatId": z.string().min(1), "messageThreadId": z.string(), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional() }),
     annotations: {
       title: "Notification CreateTelegram",
       ...{"openWorldHint":true},
@@ -3666,7 +3846,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.updateTelegram",
-    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "botToken": z.string().optional(), "chatId": z.string().min(1).optional(), "messageThreadId": z.string().optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "notificationId": z.string().min(1), "telegramId": z.string().min(1), "organizationId": z.string().optional() }),
+    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "botToken": z.string().optional(), "chatId": z.string().min(1).optional(), "messageThreadId": z.string().optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional(), "notificationId": z.string().min(1), "telegramId": z.string().min(1), "organizationId": z.string().optional() }),
     annotations: {
       title: "Notification UpdateTelegram",
       ...{"openWorldHint":true},
@@ -3690,7 +3870,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.createDiscord",
-    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "webhookUrl": z.string().min(1), "decoration": z.boolean(), "dokployBackupErrorsOnly": z.boolean().optional() }),
+    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "webhookUrl": z.string().min(1), "decoration": z.boolean(), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional() }),
     annotations: {
       title: "Notification CreateDiscord",
       ...{"openWorldHint":true},
@@ -3702,7 +3882,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.updateDiscord",
-    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "webhookUrl": z.string().optional(), "decoration": z.boolean().optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "notificationId": z.string().min(1), "discordId": z.string().min(1), "organizationId": z.string().optional() }),
+    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "webhookUrl": z.string().optional(), "decoration": z.boolean().optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional(), "notificationId": z.string().min(1), "discordId": z.string().min(1), "organizationId": z.string().optional() }),
     annotations: {
       title: "Notification UpdateDiscord",
       ...{"openWorldHint":true},
@@ -3726,7 +3906,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.createEmail",
-    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "smtpServer": z.string().min(1), "smtpPort": z.number().gte(1), "username": z.string().min(1), "password": z.string().min(1), "fromAddress": z.string().min(1), "toAddresses": z.array(z.string()).min(1).max(1000), "dokployBackupErrorsOnly": z.boolean().optional() }),
+    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "smtpServer": z.string().min(1), "smtpPort": z.number().gte(1), "username": z.string().min(1), "password": z.string().min(1), "fromAddress": z.string().min(1), "toAddresses": z.array(z.string()).min(1).max(1000), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional() }),
     annotations: {
       title: "Notification CreateEmail",
       ...{"openWorldHint":true},
@@ -3738,7 +3918,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.updateEmail",
-    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "smtpServer": z.string().min(1).optional(), "smtpPort": z.number().gte(1).optional(), "username": z.string().min(1).optional(), "password": z.string().optional(), "fromAddress": z.string().min(1).optional(), "toAddresses": z.array(z.string()).min(1).max(1000).optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "notificationId": z.string().min(1), "emailId": z.string().min(1), "organizationId": z.string().optional() }),
+    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "smtpServer": z.string().min(1).optional(), "smtpPort": z.number().gte(1).optional(), "username": z.string().min(1).optional(), "password": z.string().optional(), "fromAddress": z.string().min(1).optional(), "toAddresses": z.array(z.string()).min(1).max(1000).optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional(), "notificationId": z.string().min(1), "emailId": z.string().min(1), "organizationId": z.string().optional() }),
     annotations: {
       title: "Notification UpdateEmail",
       ...{"openWorldHint":true},
@@ -3762,7 +3942,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.createResend",
-    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "apiKey": z.string().min(1), "fromAddress": z.string().min(1), "toAddresses": z.array(z.string()).min(1).max(1000), "dokployBackupErrorsOnly": z.boolean().optional() }),
+    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "apiKey": z.string().min(1), "fromAddress": z.string().min(1), "toAddresses": z.array(z.string()).min(1).max(1000), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional() }),
     annotations: {
       title: "Notification CreateResend",
       ...{"openWorldHint":true},
@@ -3774,7 +3954,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.updateResend",
-    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "apiKey": z.string().optional(), "fromAddress": z.string().min(1).optional(), "toAddresses": z.array(z.string()).min(1).max(1000).optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "notificationId": z.string().min(1), "resendId": z.string().min(1), "organizationId": z.string().optional() }),
+    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "apiKey": z.string().optional(), "fromAddress": z.string().min(1).optional(), "toAddresses": z.array(z.string()).min(1).max(1000).optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional(), "notificationId": z.string().min(1), "resendId": z.string().min(1), "organizationId": z.string().optional() }),
     annotations: {
       title: "Notification UpdateResend",
       ...{"openWorldHint":true},
@@ -3829,24 +4009,12 @@ export const generatedTools: ToolDefinition[] = [
     },
   },
   {
-    name: "notification-receiveNotification",
-    description: "POST /notification.receiveNotification",
-    tag: "notification",
-    method: "POST",
-    path: "/notification.receiveNotification",
-    schema: z.object({ "ServerType": z.enum(["Dokploy","Remote"]).default("Dokploy"), "Type": z.enum(["Memory","CPU"]), "Value": z.number(), "Threshold": z.number(), "Message": z.string(), "Timestamp": z.string(), "Token": z.string() }),
-    annotations: {
-      title: "Notification ReceiveNotification",
-      ...{"openWorldHint":true},
-    },
-  },
-  {
     name: "notification-createGotify",
     description: "POST /notification.createGotify",
     tag: "notification",
     method: "POST",
     path: "/notification.createGotify",
-    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "serverUrl": z.string().min(1), "appToken": z.string().min(1), "priority": z.number().gte(1), "decoration": z.boolean(), "dokployBackupErrorsOnly": z.boolean().optional() }),
+    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "serverUrl": z.string().min(1), "appToken": z.string().min(1), "priority": z.number().gte(1), "decoration": z.boolean(), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional() }),
     annotations: {
       title: "Notification CreateGotify",
       ...{"openWorldHint":true},
@@ -3858,7 +4026,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.updateGotify",
-    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "serverUrl": z.string().min(1).optional(), "appToken": z.string().optional(), "priority": z.number().gte(1).optional(), "decoration": z.boolean().optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "notificationId": z.string().min(1), "gotifyId": z.string().min(1), "organizationId": z.string().optional() }),
+    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "serverUrl": z.string().min(1).optional(), "appToken": z.string().optional(), "priority": z.number().gte(1).optional(), "decoration": z.boolean().optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional(), "notificationId": z.string().min(1), "gotifyId": z.string().min(1), "organizationId": z.string().optional() }),
     annotations: {
       title: "Notification UpdateGotify",
       ...{"openWorldHint":true},
@@ -3882,7 +4050,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.createNtfy",
-    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "serverUrl": z.string().min(1), "topic": z.string().min(1), "accessToken": z.string(), "priority": z.number().gte(1), "dokployBackupErrorsOnly": z.boolean().optional() }),
+    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "serverUrl": z.string().min(1), "topic": z.string().min(1), "accessToken": z.string(), "priority": z.number().gte(1), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional() }),
     annotations: {
       title: "Notification CreateNtfy",
       ...{"openWorldHint":true},
@@ -3894,7 +4062,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.updateNtfy",
-    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "serverUrl": z.string().min(1).optional(), "topic": z.string().min(1).optional(), "accessToken": z.string().optional(), "priority": z.number().gte(1).optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "notificationId": z.string().min(1), "ntfyId": z.string().min(1), "organizationId": z.string().optional() }),
+    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "serverUrl": z.string().min(1).optional(), "topic": z.string().min(1).optional(), "accessToken": z.string().optional(), "priority": z.number().gte(1).optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional(), "notificationId": z.string().min(1), "ntfyId": z.string().min(1), "organizationId": z.string().optional() }),
     annotations: {
       title: "Notification UpdateNtfy",
       ...{"openWorldHint":true},
@@ -3918,7 +4086,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.createMattermost",
-    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "webhookUrl": z.string().url(), "channel": z.string().optional(), "username": z.string().optional(), "dokployBackupErrorsOnly": z.boolean().optional() }),
+    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional(), "webhookUrl": z.string().url(), "channel": z.string().optional(), "username": z.string().optional(), "dokployBackupErrorsOnly": z.boolean().optional() }),
     annotations: {
       title: "Notification CreateMattermost",
       ...{"openWorldHint":true},
@@ -3930,7 +4098,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.updateMattermost",
-    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "webhookUrl": z.string().optional(), "channel": z.string().optional(), "username": z.string().optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "notificationId": z.string().min(1), "mattermostId": z.string().min(1), "organizationId": z.string().optional() }),
+    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional(), "webhookUrl": z.string().optional(), "channel": z.string().optional(), "username": z.string().optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "notificationId": z.string().min(1), "mattermostId": z.string().min(1), "organizationId": z.string().optional() }),
     annotations: {
       title: "Notification UpdateMattermost",
       ...{"openWorldHint":true},
@@ -3954,7 +4122,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.createCustom",
-    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "endpoint": z.string().min(1), "headers": z.record(z.string(), z.string()).optional(), "dokployBackupErrorsOnly": z.boolean().optional() }),
+    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional(), "endpoint": z.string().min(1), "headers": z.record(z.string(), z.string()).optional(), "dokployBackupErrorsOnly": z.boolean().optional() }),
     annotations: {
       title: "Notification CreateCustom",
       ...{"openWorldHint":true},
@@ -3966,7 +4134,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.updateCustom",
-    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "endpoint": z.string().optional(), "headers": z.record(z.string(), z.string()).optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "notificationId": z.string().min(1), "customId": z.string().min(1), "organizationId": z.string().optional() }),
+    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional(), "endpoint": z.string().optional(), "headers": z.record(z.string(), z.string()).optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "notificationId": z.string().min(1), "customId": z.string().min(1), "organizationId": z.string().optional() }),
     annotations: {
       title: "Notification UpdateCustom",
       ...{"openWorldHint":true},
@@ -3990,7 +4158,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.createLark",
-    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "webhookUrl": z.string().min(1), "dokployBackupErrorsOnly": z.boolean().optional() }),
+    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "webhookUrl": z.string().min(1), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional() }),
     annotations: {
       title: "Notification CreateLark",
       ...{"openWorldHint":true},
@@ -4002,7 +4170,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.updateLark",
-    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "webhookUrl": z.string().optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "notificationId": z.string().min(1), "larkId": z.string().min(1), "organizationId": z.string().optional() }),
+    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "webhookUrl": z.string().optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional(), "notificationId": z.string().min(1), "larkId": z.string().min(1), "organizationId": z.string().optional() }),
     annotations: {
       title: "Notification UpdateLark",
       ...{"openWorldHint":true},
@@ -4026,7 +4194,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.createTeams",
-    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "webhookUrl": z.string().min(1), "dokployBackupErrorsOnly": z.boolean().optional() }),
+    schema: z.object({ "appBuildError": z.boolean(), "databaseBackup": z.boolean(), "dokployBackup": z.boolean(), "volumeBackup": z.boolean(), "dokployRestart": z.boolean(), "name": z.string(), "appDeploy": z.boolean(), "dockerCleanup": z.boolean(), "serverThreshold": z.boolean(), "webhookUrl": z.string().min(1), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional() }),
     annotations: {
       title: "Notification CreateTeams",
       ...{"openWorldHint":true},
@@ -4038,7 +4206,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.updateTeams",
-    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "webhookUrl": z.string().optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "notificationId": z.string().min(1), "teamsId": z.string().min(1), "organizationId": z.string().optional() }),
+    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "webhookUrl": z.string().optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional(), "notificationId": z.string().min(1), "teamsId": z.string().min(1), "organizationId": z.string().optional() }),
     annotations: {
       title: "Notification UpdateTeams",
       ...{"openWorldHint":true},
@@ -4062,7 +4230,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.createPushover",
-    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "userKey": z.string().min(1), "apiToken": z.string().min(1), "priority": z.number().gte(-2).lte(2).default(0), "dokployBackupErrorsOnly": z.boolean().optional(), "retry": z.union([z.number().gte(30), z.null()]).optional(), "expire": z.union([z.number().gte(1).lte(10800), z.null()]).optional() }),
+    schema: z.object({ "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional(), "userKey": z.string().min(1), "apiToken": z.string().min(1), "priority": z.number().gte(-2).lte(2).default(0), "dokployBackupErrorsOnly": z.boolean().optional(), "retry": z.union([z.number().gte(30), z.null()]).optional(), "expire": z.union([z.number().gte(1).lte(10800), z.null()]).optional() }),
     annotations: {
       title: "Notification CreatePushover",
       ...{"openWorldHint":true},
@@ -4074,7 +4242,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "notification",
     method: "POST",
     path: "/notification.updatePushover",
-    schema: z.object({ "notificationId": z.string().min(1), "pushoverId": z.string().min(1), "organizationId": z.string().optional(), "userKey": z.string().optional(), "apiToken": z.string().optional(), "priority": z.number().gte(-2).lte(2).optional(), "retry": z.union([z.number().gte(30), z.null()]).optional(), "expire": z.union([z.number().gte(1).lte(10800), z.null()]).optional(), "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional() }),
+    schema: z.object({ "notificationId": z.string().min(1), "pushoverId": z.string().min(1), "organizationId": z.string().optional(), "userKey": z.string().optional(), "apiToken": z.string().optional(), "priority": z.number().gte(-2).lte(2).optional(), "retry": z.union([z.number().gte(30), z.null()]).optional(), "expire": z.union([z.number().gte(1).lte(10800), z.null()]).optional(), "appBuildError": z.boolean().optional(), "databaseBackup": z.boolean().optional(), "dokployBackup": z.boolean().optional(), "dokployBackupErrorsOnly": z.boolean().optional(), "volumeBackup": z.boolean().optional(), "dokployRestart": z.boolean().optional(), "name": z.string().optional(), "appDeploy": z.boolean().optional(), "dockerCleanup": z.boolean().optional(), "serverThreshold": z.boolean().optional(), "projectIds": z.union([z.array(z.string().min(1)).min(1).max(1000), z.null()]).optional() }),
     annotations: {
       title: "Notification UpdatePushover",
       ...{"openWorldHint":true},
@@ -4345,6 +4513,18 @@ export const generatedTools: ToolDefinition[] = [
     },
   },
   {
+    name: "previewDeployment-create",
+    description: "POST /previewDeployment.create",
+    tag: "previewDeployment",
+    method: "POST",
+    path: "/previewDeployment.create",
+    schema: z.object({ "applicationId": z.string().min(1), "branch": z.string().regex(new RegExp("^[a-zA-Z0-9._\\-/#]+$")).describe("Branch to deploy, for applications connected to a repository").optional(), "tag": z.string().regex(new RegExp("^\\w[\\w.-]{0,127}$")).describe("Image tag to deploy, for applications that use a Docker image").optional() }),
+    annotations: {
+      title: "PreviewDeployment Create",
+      ...{"openWorldHint":true},
+    },
+  },
+  {
     name: "previewDeployment-all",
     description: "GET /previewDeployment.all",
     tag: "previewDeployment",
@@ -4378,6 +4558,18 @@ export const generatedTools: ToolDefinition[] = [
     annotations: {
       title: "PreviewDeployment Delete",
       ...{"destructiveHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "previewDeployment-deploy",
+    description: "POST /previewDeployment.deploy",
+    tag: "previewDeployment",
+    method: "POST",
+    path: "/previewDeployment.deploy",
+    schema: z.object({ "previewDeploymentId": z.string() }),
+    annotations: {
+      title: "PreviewDeployment Deploy",
+      ...{"openWorldHint":true},
     },
   },
   {
@@ -4926,7 +5118,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "server",
     method: "POST",
     path: "/server.create",
-    schema: z.object({ "name": z.string().min(1), "description": z.union([z.string(), z.null()]), "ipAddress": z.string(), "port": z.number().int().gte(-2147483648).lte(2147483647), "username": z.string(), "sshKeyId": z.union([z.string(), z.null()]), "serverType": z.enum(["deploy","build"]), "enableDockerCleanup": z.boolean().default(true) }),
+    schema: z.object({ "name": z.string().min(1), "ipAddress": z.string(), "port": z.number().int().gte(-2147483648).lte(2147483647), "username": z.string(), "sshKeyId": z.union([z.string(), z.null()]), "serverType": z.enum(["deploy","build"]), "enableDockerCleanup": z.boolean().default(true) }),
     annotations: {
       title: "Server Create",
       ...{"openWorldHint":true},
@@ -5029,6 +5221,18 @@ export const generatedTools: ToolDefinition[] = [
     },
   },
   {
+    name: "server-checkConnection",
+    description: "GET /server.checkConnection",
+    tag: "server",
+    method: "GET",
+    path: "/server.checkConnection",
+    schema: z.object({ "serverId": z.string().min(1) }),
+    annotations: {
+      title: "Server CheckConnection",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
     name: "server-count",
     description: "GET /server.count",
     tag: "server",
@@ -5118,10 +5322,22 @@ export const generatedTools: ToolDefinition[] = [
     tag: "server",
     method: "POST",
     path: "/server.setupMonitoring",
-    schema: z.object({ "serverId": z.string().min(1), "metricsConfig": z.object({ "server": z.object({ "refreshRate": z.number().gte(2), "port": z.number().gte(1), "token": z.string(), "urlCallback": z.string().url(), "retentionDays": z.number().gte(1), "cronJob": z.string().min(1), "thresholds": z.object({ "cpu": z.number().gte(0), "memory": z.number().gte(0) }) }), "containers": z.object({ "refreshRate": z.number().gte(2), "services": z.object({ "include": z.array(z.string()).max(1000).optional(), "exclude": z.array(z.string()).max(1000).optional() }) }) }) }),
+    schema: z.object({ "serverId": z.string().min(1), "agentConfig": z.object({ "token": z.string().min(1), "interval": z.number().int().gte(10).lte(9007199254740991), "retentionDays": z.number().int().gte(1).lte(9007199254740991), "thresholds": z.object({ "cpu": z.number().gte(0).lte(100), "memory": z.number().gte(0).lte(100) }) }).optional() }),
     annotations: {
       title: "Server SetupMonitoring",
       ...{"openWorldHint":true},
+    },
+  },
+  {
+    name: "server-getAgentSettings",
+    description: "GET /server.getAgentSettings",
+    tag: "server",
+    method: "GET",
+    path: "/server.getAgentSettings",
+    schema: z.object({ "serverId": z.string().min(1) }),
+    annotations: {
+      title: "Server GetAgentSettings",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
     },
   },
   {
@@ -5142,7 +5358,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "server",
     method: "POST",
     path: "/server.update",
-    schema: z.object({ "name": z.string().min(1), "description": z.union([z.string(), z.null()]), "serverId": z.string().min(1), "ipAddress": z.string(), "port": z.number().int().gte(-2147483648).lte(2147483647), "username": z.string(), "sshKeyId": z.union([z.string(), z.null()]), "serverType": z.enum(["deploy","build"]), "enableDockerCleanup": z.boolean().optional(), "command": z.string().optional() }),
+    schema: z.object({ "name": z.string().min(1), "serverId": z.string().min(1), "ipAddress": z.string(), "port": z.number().int().gte(-2147483648).lte(2147483647), "username": z.string(), "sshKeyId": z.union([z.string(), z.null()]), "serverType": z.enum(["deploy","build"]), "enableDockerCleanup": z.boolean().optional(), "command": z.string().optional() }),
     annotations: {
       title: "Server Update",
       ...{"openWorldHint":true},
@@ -5197,14 +5413,50 @@ export const generatedTools: ToolDefinition[] = [
     },
   },
   {
-    name: "server-getServerMetrics",
-    description: "GET /server.getServerMetrics",
+    name: "server-getAgentMetrics",
+    description: "GET /server.getAgentMetrics",
     tag: "server",
     method: "GET",
-    path: "/server.getServerMetrics",
-    schema: z.object({ "serverId": z.string().optional(), "dataPoints": z.string() }),
+    path: "/server.getAgentMetrics",
+    schema: z.object({ "serverId": z.string().optional(), "range": z.enum(["1h","12h","24h","7d","30d"]) }),
     annotations: {
-      title: "Server GetServerMetrics",
+      title: "Server GetAgentMetrics",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "server-getAgentLatestContainers",
+    description: "GET /server.getAgentLatestContainers",
+    tag: "server",
+    method: "GET",
+    path: "/server.getAgentLatestContainers",
+    schema: z.object({ "serverId": z.string().optional() }),
+    annotations: {
+      title: "Server GetAgentLatestContainers",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "server-getAgentSendError",
+    description: "GET /server.getAgentSendError",
+    tag: "server",
+    method: "GET",
+    path: "/server.getAgentSendError",
+    schema: z.object({ "serverId": z.string().optional() }),
+    annotations: {
+      title: "Server GetAgentSendError",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "server-getAgentContainerMetrics",
+    description: "GET /server.getAgentContainerMetrics",
+    tag: "server",
+    method: "GET",
+    path: "/server.getAgentContainerMetrics",
+    schema: z.object({ "serverId": z.string().optional(), "serviceId": z.string().optional(), "appName": z.string().min(1), "range": z.enum(["1h","12h","24h","7d","30d"]) }),
+    annotations: {
+      title: "Server GetAgentContainerMetrics",
       ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
     },
   },
@@ -6061,6 +6313,30 @@ export const generatedTools: ToolDefinition[] = [
     },
   },
   {
+    name: "settings-demo",
+    description: "GET /settings.demo",
+    tag: "settings",
+    method: "GET",
+    path: "/settings.demo",
+    schema: z.object({}),
+    annotations: {
+      title: "Settings Demo",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "settings-isAdminPresent",
+    description: "GET /settings.isAdminPresent",
+    tag: "settings",
+    method: "GET",
+    path: "/settings.isAdminPresent",
+    schema: z.object({}),
+    annotations: {
+      title: "Settings IsAdminPresent",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
     name: "settings-getPostHogConfig",
     description: "GET /settings.getPostHogConfig",
     tag: "settings",
@@ -6186,7 +6462,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "settings",
     method: "POST",
     path: "/settings.updateLogCleanup",
-    schema: z.object({ "cronExpression": z.union([z.string(), z.null()]) }),
+    schema: z.object({ "cronExpression": z.union([z.union([z.string(), z.literal("")]), z.null()]) }),
     annotations: {
       title: "Settings UpdateLogCleanup",
       ...{"openWorldHint":true},
@@ -6309,6 +6585,18 @@ export const generatedTools: ToolDefinition[] = [
     schema: z.object({}),
     annotations: {
       title: "Stripe GetCurrentPlan",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "stripe-hasChatSupport",
+    description: "GET /stripe.hasChatSupport",
+    tag: "stripe",
+    method: "GET",
+    path: "/stripe.hasChatSupport",
+    schema: z.object({}),
+    annotations: {
+      title: "Stripe HasChatSupport",
       ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
     },
   },
@@ -6505,6 +6793,30 @@ export const generatedTools: ToolDefinition[] = [
     },
   },
   {
+    name: "user-signInRequirementStatus",
+    description: "GET /user.signInRequirementStatus",
+    tag: "user",
+    method: "GET",
+    path: "/user.signInRequirementStatus",
+    schema: z.object({}),
+    annotations: {
+      title: "User SignInRequirementStatus",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "user-signInRequirementOrgs",
+    description: "GET /user.signInRequirementOrgs",
+    tag: "user",
+    method: "GET",
+    path: "/user.signInRequirementOrgs",
+    schema: z.object({}),
+    annotations: {
+      title: "User SignInRequirementOrgs",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
     name: "user-getPermissions",
     description: "GET /user.getPermissions",
     tag: "user",
@@ -6613,14 +6925,14 @@ export const generatedTools: ToolDefinition[] = [
     },
   },
   {
-    name: "user-getMetricsToken",
-    description: "GET /user.getMetricsToken",
+    name: "user-getMonitoringStatus",
+    description: "GET /user.getMonitoringStatus",
     tag: "user",
     method: "GET",
-    path: "/user.getMetricsToken",
+    path: "/user.getMonitoringStatus",
     schema: z.object({}),
     annotations: {
-      title: "User GetMetricsToken",
+      title: "User GetMonitoringStatus",
       ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
     },
   },
@@ -6673,18 +6985,6 @@ export const generatedTools: ToolDefinition[] = [
     },
   },
   {
-    name: "user-getContainerMetrics",
-    description: "GET /user.getContainerMetrics",
-    tag: "user",
-    method: "GET",
-    path: "/user.getContainerMetrics",
-    schema: z.object({ "serverId": z.string().optional(), "appName": z.string(), "dataPoints": z.string() }),
-    annotations: {
-      title: "User GetContainerMetrics",
-      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
-    },
-  },
-  {
     name: "user-generateToken",
     description: "POST /user.generateToken",
     tag: "user",
@@ -6714,7 +7014,39 @@ export const generatedTools: ToolDefinition[] = [
     tag: "user",
     method: "POST",
     path: "/user.createApiKey",
-    schema: z.object({ "name": z.string().min(1).max(32), "prefix": z.string().optional(), "expiresIn": z.number().optional(), "metadata": z.object({ "organizationId": z.string() }), "rateLimitEnabled": z.boolean().optional(), "rateLimitTimeWindow": z.number().optional(), "rateLimitMax": z.number().optional(), "remaining": z.number().optional(), "refillAmount": z.number().optional(), "refillInterval": z.number().optional() }),
+    schema: z.object({ "name": z.string().min(1).max(32), "prefix": z.string().optional(), "expiresIn": z.number().optional(), "metadata": z.object({ "organizationId": z.string() }), "access": z.record(z.string(), z.any()).and(z.any().superRefine((x, ctx) => {
+    const schemas = [z.object({ "type": z.literal("readOnly"), "resources": z.union([z.object({ "accessedProjects": z.array(z.string()).max(1000), "accessedEnvironments": z.array(z.string()).max(1000), "accessedServices": z.array(z.string()).max(1000) }), z.null()]).default(null) }), z.object({ "type": z.literal("custom"), "capabilities": z.object({ "canCreateProjects": z.boolean().default(false), "canDeleteProjects": z.boolean().default(false), "canCreateEnvironments": z.boolean().default(false), "canDeleteEnvironments": z.boolean().default(false), "canCreateServices": z.boolean().default(false), "canDeleteServices": z.boolean().default(false), "canAccessToDocker": z.boolean().default(false), "canAccessToTraefikFiles": z.boolean().default(false), "canAccessToSSHKeys": z.boolean().default(false), "canAccessToGitProviders": z.boolean().default(false) }), "resources": z.union([z.object({ "accessedProjects": z.array(z.string()).max(1000), "accessedEnvironments": z.array(z.string()).max(1000), "accessedServices": z.array(z.string()).max(1000) }), z.null()]).default(null) }), z.object({ "type": z.literal("role"), "role": z.string().min(1), "resources": z.union([z.object({ "accessedProjects": z.array(z.string()).max(1000), "accessedEnvironments": z.array(z.string()).max(1000), "accessedServices": z.array(z.string()).max(1000) }), z.null()]).default(null) })];
+    const { errors, failed } = schemas.reduce<{
+      errors: z.core.$ZodIssue[];
+      failed: number;
+    }>(
+      ({ errors, failed }, schema) =>
+        ((result) =>
+          result.error
+            ? {
+                errors: [...errors, ...result.error.issues],
+                failed: failed + 1,
+              }
+            : { errors, failed })(
+          schema.safeParse(x),
+        ),
+      { errors: [], failed: 0 },
+    );
+    const passed = schemas.length - failed;
+    if (passed !== 1) {
+      ctx.addIssue(errors.length ? {
+        path: [],
+        code: "invalid_union",
+        errors: [errors],
+        message: "Invalid input: Should pass single schema. Passed " + passed,
+      } : {
+        path: [],
+        code: "custom",
+        errors: [errors],
+        message: "Invalid input: Should pass single schema. Passed " + passed,
+      });
+    }
+  })).optional(), "rateLimitEnabled": z.boolean().optional(), "rateLimitTimeWindow": z.number().optional(), "rateLimitMax": z.number().optional(), "remaining": z.number().optional(), "refillAmount": z.number().optional(), "refillInterval": z.number().optional() }),
     annotations: {
       title: "User CreateApiKey",
       ...{"openWorldHint":true},
@@ -7174,6 +7506,18 @@ export const generatedTools: ToolDefinition[] = [
     annotations: {
       title: "Organization Update",
       ...{"openWorldHint":true},
+    },
+  },
+  {
+    name: "organization-signInCompliance",
+    description: "GET /organization.signInCompliance",
+    tag: "organization",
+    method: "GET",
+    path: "/organization.signInCompliance",
+    schema: z.object({}),
+    annotations: {
+      title: "Organization SignInCompliance",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
     },
   },
   {
@@ -7705,6 +8049,102 @@ export const generatedTools: ToolDefinition[] = [
     },
   },
   {
+    name: "resourceLimitProfile-all",
+    description: "GET /resourceLimitProfile.all",
+    tag: "resourceLimitProfile",
+    method: "GET",
+    path: "/resourceLimitProfile.all",
+    schema: z.object({}),
+    annotations: {
+      title: "ResourceLimitProfile All",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "resourceLimitProfile-servers",
+    description: "GET /resourceLimitProfile.servers",
+    tag: "resourceLimitProfile",
+    method: "GET",
+    path: "/resourceLimitProfile.servers",
+    schema: z.object({}),
+    annotations: {
+      title: "ResourceLimitProfile Servers",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "resourceLimitProfile-create",
+    description: "POST /resourceLimitProfile.create",
+    tag: "resourceLimitProfile",
+    method: "POST",
+    path: "/resourceLimitProfile.create",
+    schema: z.object({ "name": z.string().min(1).max(100), "limits": z.object({ "application": z.object({ "memoryLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "memoryReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional() }).optional(), "compose": z.object({ "memoryLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "memoryReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional() }).optional(), "postgres": z.object({ "memoryLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "memoryReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional() }).optional(), "mysql": z.object({ "memoryLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "memoryReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional() }).optional(), "mariadb": z.object({ "memoryLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "memoryReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional() }).optional(), "mongo": z.object({ "memoryLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "memoryReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional() }).optional(), "redis": z.object({ "memoryLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "memoryReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional() }).optional(), "libsql": z.object({ "memoryLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "memoryReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional() }).optional() }) }),
+    annotations: {
+      title: "ResourceLimitProfile Create",
+      ...{"openWorldHint":true},
+    },
+  },
+  {
+    name: "resourceLimitProfile-update",
+    description: "POST /resourceLimitProfile.update",
+    tag: "resourceLimitProfile",
+    method: "POST",
+    path: "/resourceLimitProfile.update",
+    schema: z.object({ "name": z.string().min(1).max(100), "limits": z.object({ "application": z.object({ "memoryLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "memoryReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional() }).optional(), "compose": z.object({ "memoryLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "memoryReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional() }).optional(), "postgres": z.object({ "memoryLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "memoryReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional() }).optional(), "mysql": z.object({ "memoryLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "memoryReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional() }).optional(), "mariadb": z.object({ "memoryLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "memoryReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional() }).optional(), "mongo": z.object({ "memoryLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "memoryReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional() }).optional(), "redis": z.object({ "memoryLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "memoryReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional() }).optional(), "libsql": z.object({ "memoryLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "memoryReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuReservation": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional() }).optional() }), "resourceLimitProfileId": z.string().min(1) }),
+    annotations: {
+      title: "ResourceLimitProfile Update",
+      ...{"openWorldHint":true},
+    },
+  },
+  {
+    name: "resourceLimitProfile-remove",
+    description: "POST /resourceLimitProfile.remove",
+    tag: "resourceLimitProfile",
+    method: "POST",
+    path: "/resourceLimitProfile.remove",
+    schema: z.object({ "resourceLimitProfileId": z.string().min(1) }),
+    annotations: {
+      title: "ResourceLimitProfile Remove",
+      ...{"destructiveHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "resourceLimitProfile-assign",
+    description: "POST /resourceLimitProfile.assign",
+    tag: "resourceLimitProfile",
+    method: "POST",
+    path: "/resourceLimitProfile.assign",
+    schema: z.object({ "serverId": z.union([z.string().min(1), z.null()]), "resourceLimitProfileId": z.union([z.string().min(1), z.null()]) }),
+    annotations: {
+      title: "ResourceLimitProfile Assign",
+      ...{"openWorldHint":true},
+    },
+  },
+  {
+    name: "resourceLimitProfile-forService",
+    description: "GET /resourceLimitProfile.forService",
+    tag: "resourceLimitProfile",
+    method: "GET",
+    path: "/resourceLimitProfile.forService",
+    schema: z.object({ "id": z.string().min(1), "type": z.enum(["application","compose","postgres","mysql","mariadb","mongo","redis","libsql"]) }),
+    annotations: {
+      title: "ResourceLimitProfile ForService",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "resourceLimitProfile-setOverride",
+    description: "POST /resourceLimitProfile.setOverride",
+    tag: "resourceLimitProfile",
+    method: "POST",
+    path: "/resourceLimitProfile.setOverride",
+    schema: z.object({ "id": z.string().min(1), "type": z.enum(["application","compose","postgres","mysql","mariadb","mongo","redis","libsql"]), "enabled": z.boolean(), "memoryLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional(), "cpuLimit": z.union([z.string().regex(new RegExp("^\\d+$")), z.literal(""), z.null()]).optional() }),
+    annotations: {
+      title: "ResourceLimitProfile SetOverride",
+      ...{"openWorldHint":true},
+    },
+  },
+  {
     name: "customRole-all",
     description: "GET /customRole.all",
     tag: "customRole",
@@ -7782,9 +8222,21 @@ export const generatedTools: ToolDefinition[] = [
     tag: "auditLog",
     method: "GET",
     path: "/auditLog.all",
-    schema: z.object({ "userId": z.string().optional(), "userEmail": z.string().optional(), "resourceName": z.string().optional(), "action": z.enum(["create","update","delete","deploy","cancel","redeploy","login","logout","reveal","download"]).optional(), "resourceType": z.enum(["project","service","environment","deployment","user","customRole","domain","certificate","registry","server","sshKey","gitProvider","notification","settings","session"]).optional(), "from": z.string().optional(), "to": z.string().optional(), "limit": z.number().gte(1).lte(500).default(50), "offset": z.number().gte(0).default(0) }),
+    schema: z.object({ "userId": z.string().optional(), "userEmail": z.string().optional(), "resourceName": z.string().optional(), "search": z.string().optional(), "action": z.enum(["create","update","delete","deploy","cancel","redeploy","login","logout","restore","download","run","start","stop","reload","rebuild","move","reveal","export","import","open","enable","disable","reset"]).optional(), "resourceType": z.enum(["project","service","environment","deployment","user","customRole","domain","certificate","registry","server","sshKey","gitProvider","destination","notification","settings","session","port","redirect","security","schedule","backup","volumeBackup","docker","swarm","previewDeployment","organization","invitation","cluster","mount","application","compose","network","vaultProvider","dnsProvider","sandbox","telemetryProvider","ai","resourceLimitProfile","apiKey","sso","scim","licenseKey","whitelabeling","cloudServer","billing","tag","terminal","auditLog","password","twoFactor","passkey"]).optional(), "status": z.enum(["success","failed","denied"]).optional(), "from": z.string().optional(), "to": z.string().optional(), "limit": z.number().gte(1).lte(500).default(50), "offset": z.number().gte(0).default(0) }),
     annotations: {
       title: "AuditLog All",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "auditLog-one",
+    description: "GET /auditLog.one",
+    tag: "auditLog",
+    method: "GET",
+    path: "/auditLog.one",
+    schema: z.object({ "id": z.string().min(1) }),
+    annotations: {
+      title: "AuditLog One",
       ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
     },
   },
@@ -7794,7 +8246,7 @@ export const generatedTools: ToolDefinition[] = [
     tag: "auditLog",
     method: "GET",
     path: "/auditLog.export",
-    schema: z.object({ "userId": z.string().optional(), "userEmail": z.string().optional(), "resourceName": z.string().optional(), "action": z.enum(["create","update","delete","deploy","cancel","redeploy","login","logout","reveal","download"]).optional(), "resourceType": z.enum(["project","service","environment","deployment","user","customRole","domain","certificate","registry","server","sshKey","gitProvider","notification","settings","session"]).optional(), "from": z.string().optional(), "to": z.string().optional() }),
+    schema: z.object({ "userId": z.string().optional(), "userEmail": z.string().optional(), "resourceName": z.string().optional(), "search": z.string().optional(), "action": z.enum(["create","update","delete","deploy","cancel","redeploy","login","logout","restore","download","run","start","stop","reload","rebuild","move","reveal","export","import","open","enable","disable","reset"]).optional(), "resourceType": z.enum(["project","service","environment","deployment","user","customRole","domain","certificate","registry","server","sshKey","gitProvider","destination","notification","settings","session","port","redirect","security","schedule","backup","volumeBackup","docker","swarm","previewDeployment","organization","invitation","cluster","mount","application","compose","network","vaultProvider","dnsProvider","sandbox","telemetryProvider","ai","resourceLimitProfile","apiKey","sso","scim","licenseKey","whitelabeling","cloudServer","billing","tag","terminal","auditLog","password","twoFactor","passkey"]).optional(), "status": z.enum(["success","failed","denied"]).optional(), "from": z.string().optional(), "to": z.string().optional(), "offset": z.number().gte(0).default(0), "format": z.enum(["csv","tsv","json"]).optional() }),
     annotations: {
       title: "AuditLog Export",
       ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
@@ -8325,6 +8777,18 @@ export const generatedTools: ToolDefinition[] = [
     schema: z.object({}),
     annotations: {
       title: "Overview Backups",
+      ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
+    },
+  },
+  {
+    name: "overview-backupSchedules",
+    description: "GET /overview.backupSchedules",
+    tag: "overview",
+    method: "GET",
+    path: "/overview.backupSchedules",
+    schema: z.object({}),
+    annotations: {
+      title: "Overview BackupSchedules",
       ...{"readOnlyHint":true,"idempotentHint":true,"openWorldHint":true},
     },
   },

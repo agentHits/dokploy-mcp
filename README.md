@@ -407,7 +407,7 @@ This MCP server provides **682 tools** covering the Dokploy API, organized into 
 
 See the auto-generated [TOOLS.md](./TOOLS.md) for the complete, up-to-date catalog of all categories, tools, HTTP methods, and parameters.
 
-Some API operations are left out on purpose: those that reveal a stored secret (`*-reveal*`, webhook secrets, certificate keys, project exports), and those that need a person to decide (deleting an account, transferring ownership, buying cloud servers). Use the panel for them.
+Some API operations are left out on purpose: those that reveal a stored secret (`*-reveal*`, webhook secrets, certificate keys, project exports), and those that need a person to decide (deleting an account, transferring ownership, buying cloud servers, organization sign-in requirements, user impersonation list, MCP settings and connection revocation, and S3 environment auth settings). Use the panel for them.
 
 Tools that change something that exists never fill in defaults. An optional field you leave out keeps its stored value, and a missing required field is reported instead of being reset.
 
